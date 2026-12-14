@@ -1,22 +1,36 @@
-# Motora — Sujet 2
+# Motora — Gestion de location de véhicules
 
-Ouvrir index.html dans Edge, Firefox ou Chrome. Aucun serveur ou téléchargement requis.
-Les illustrations sont générées et indicatives. Les noms, plaques et tarifs servent à la démonstration.
+## Lancer le projet
 
-## Parcours de démonstration
+Double-cliquez sur **Lancer Motora.cmd** à la racine du projet. Gardez la fenêtre du serveur ouverte et connectez-vous à [Motora](http://127.0.0.1:5050/) avec le compte choisi dans la fenêtre de configuration. Fermez le serveur avec Ctrl+C. Le serveur écoute uniquement sur cet ordinateur.
 
-1. Dans Véhicules, saisir les deux dates, ouvrir une fiche disponible et créer un contrat.
-2. Enregistrer le contrat puis remplir l’état de départ. La voiture passe en location.
-3. Ouvrir le contrat en cours, saisir le retour et clôturer. Pour tester les deux pénalités, choisir un contrat déjà en retard et dépasser son forfait kilométrique.
-4. Imprimer la facture ou simuler son paiement. Les revenus correspondent aux factures payées émises ce mois-ci.
-5. Depuis Alertes, planifier une vidange ou une visite technique. Terminer l’intervention en saisissant la prochaine échéance.
-6. Paramètres permet de restaurer les données de départ. Le jeu initial est daté du premier lancement.
+Sur un autre PC Windows, installez Python 3.14 avec tkinter et MySQL local avec le port 3306. Le lanceur installe les dépendances au premier démarrage puis demande les accès MySQL et la création du compte Motora. La première installation sur une nouvelle base utilise le fichier de création, installe les vues et les déclencheurs, puis charge les exemples si les neuf tables sont vides. Le script d’origine suppose des noms de tables MySQL insensibles à la casse.
 
-## Intégration future
+Le compte Motora est un compte administrateur local unique. Après 30 minutes sans requête de données, reconnectez-vous. Pour changer les accès, arrêtez le serveur et lancez depuis le dossier du projet dans PowerShell
 
-- data.js contient les exemples, l’accès à localStorage et les calculs. Remplacer le chargement et la sauvegarde par des appels à votre API. Utiliser seulement des données fictives en local.
-- app.js gère la navigation, les listes, les filtres et le calendrier. forms.js gère les formulaires, les validations, les actions et l’impression.
-- models et cars correspondent à MODELE et VEHICULE. mid relie le véhicule à son modèle. car et client référencent les identifiants du véhicule et du client.
-- contracts regroupe CONTRAT, les deux ETAT_DES_LIEUX (departure et arrival) et l’état de paiement de FACTURE (paid). Les lignes PENALITE sont calculées dans bill(). Les alertes ouvertes sont dérivées de VEHICULE sans historique, les interventions sont dans maintenance.
-- Hypothèses modifiables : durée prévue arrondie à la journée supérieure, minimum un jour. Retard par tranche de 24 h entamée. Kilomètres en plus sur le forfait global. Alertes à 500 km ou 15 jours de l’échéance.
-- Pour la version connectée, contrôler côté serveur les conflits, les montants, les autorisations et la clôture en transaction. Les déclencheurs SQL et le stockage relationnel restent à implémenter. Le profil affiché est fictif.
+```powershell
+python "back end/lancer.py" --configurer
+```
+
+La configuration locale est protégée par Windows DPAPI dans %LOCALAPPDATA%\Motora. Le mot de passe du site est haché avec scrypt. Les identifiants MySQL restent hors du projet. Gardez le projet en local. Pour une utilisation partagée, prévoyez des comptes nominatifs, HTTPS, des sauvegardes et un utilisateur SQL dédié à privilèges limités.
+
+## Parcours de présentation
+
+1. Testez un mot de passe incorrect puis connectez-vous. Basculez entre les modes clair et sombre.
+2. Sur le tableau de bord, consultez le planning, les retours et les alertes. Changez la période du graphique des paiements.
+3. Ouvrez Véhicules, renseignez deux dates et sélectionnez une voiture libre. Comparez sa fiche avec le tarif du modèle.
+4. Créez un contrat, validez l’état de départ, puis ouvrez l’état de retour. Dépassez le forfait kilométrique pour voir la pénalité. Un kilométrage inférieur au dernier relevé est refusé.
+5. Imprimez ou enregistrez en PDF la facture, marquez-la payée puis actualisez la page. Les changements sont enregistrés dans MySQL.
+6. Ouvrez Maintenance, terminez une vidange avec une nouvelle échéance et vérifiez la mise à jour du véhicule. Les alertes se ferment quand l’échéance sort du seuil.
+
+## Règles et organisation
+
+- Le tarif appliqué est conservé sur chaque contrat. La durée prévue et le retard sont arrondis séparément par tranche de 24 heures entamée. Le forfait de kilomètres porte sur l’ensemble du contrat.
+- Les états de départ et de retour, les pénalités et les factures ont leurs propres tables. Clôture, retour, frais, mise à jour du véhicule et facture sont validés dans une transaction.
+- Les seuils de maintenance sont fixés à 500 km pour la vidange et 15 jours pour la visite. Le chargement des données détecte aussi les visites devenues proches sans modification du véhicule.
+- Les indicateurs financiers utilisent la date d’émission. La base ne contient pas la date de règlement. Le bouton de paiement enregistre le statut, sans transaction bancaire.
+- Les coordonnées, plaques, tarifs et contrats de départ sont fictifs. Les photos sont des illustrations générées. Les dates des exemples sont relatives au jour de la première insertion, puis restent stables.
+- Dans **database**, le fichier de création d’origine définit le schéma. Le script 02_insert.sql peut être exécuté en entier sans dupliquer le jeu d’exemples. Le script 03_vues_alertes.sql définit les vues motora_parc et motora_factures et les deux triggers sur vehicule.
+- Dans **back end**, app.py gère les sessions, les routes et les transactions. metier.py contient les contrôles, calculs et correspondances avec les colonnes. config.py et configurer.py gèrent les accès. installer.py et lancer.py préparent le démarrage.
+- Dans **front end**, session.js et connexion.js gèrent la connexion et le thème. data.js reçoit les données, app.js construit les vues, forms.js pilote les formulaires et insights.js les statistiques et le parc.
+- Le navigateur mémorise seulement le thème et, sur demande, l’identifiant. Les anciennes données de démonstration de la version hors ligne ne sont pas importées.
