@@ -422,6 +422,9 @@ def change(cur, state, payload):
         require(old)
         table = TABLE[kind]
         if action == "delete":
+            if kind == "cars":
+                # Les alertes dépendent du véhicule : les retirer avant sa suppression.
+                cur.execute("DELETE FROM alerte WHERE id_vehicule=%s", (idx,))
             cur.execute(f"DELETE FROM {table} WHERE id_{table}=%s", (idx,))
         else:
             require(kind in ("contracts", "maintenance"))

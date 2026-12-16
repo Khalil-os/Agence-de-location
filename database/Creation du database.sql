@@ -2,7 +2,7 @@ CREATE DATABASE agence_location;
 
 USE agence_location;
 
-CREATE TABLE MODELE (
+CREATE TABLE modele (
     id_modele INT PRIMARY KEY AUTO_INCREMENT,
     marque VARCHAR(50) NOT NULL,
     nom_modele VARCHAR(80) NOT NULL,

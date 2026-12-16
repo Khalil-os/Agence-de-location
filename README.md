@@ -99,6 +99,8 @@ Projet de fin de module **Systèmes d’information et bases de données** · Su
 
 Un **modèle** définit les caractéristiques communes et le tarif de référence. Chaque **véhicule** possède sa propre plaque, son compteur et ses échéances. Deux voitures du même modèle peuvent donc avoir des disponibilités différentes.
 
+**Dossier d’analyse** · [Règles de gestion](documentation/regles-de-gestion.md) · [Dictionnaire des données](documentation/dictionnaire.md)
+
 | Script | Rôle |
 | --- | --- |
 | [Création du schéma](database/Creation%20du%20database.sql) | 9 tables, clés étrangères et contraintes d’intégrité |
