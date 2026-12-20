@@ -1,0 +1,72 @@
+"""Test navigateur avec serveur HTTP statique et réponses API simulées.
+Optionnel : installer playwright et un navigateur Chromium.
+Ne remplace pas un test bout-en-bout MySQL.
+"""
+import json
+import os
+import shutil
+import threading
+from datetime import datetime,timedelta
+from functools import partial
+from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
+from pathlib import Path
+from urllib.parse import urlsplit,parse_qs
+from playwright.sync_api import sync_playwright, expect
+
+ROOT=Path(__file__).resolve().parents[1]
+now=datetime.now().replace(second=0,microsecond=0)
+def stamp(h): return (now+timedelta(hours=h)).isoformat(timespec="minutes")
+state={
+    "models":[dict(id=1,brand="Renault",model="Clio V",category="Citadine",fuel="Essence",gear="Manuelle",seats=5,price=200)],
+    "cars":[dict(id=1,mid=1,plate="TEST-1",km=10550,oil=20000,visit=(now.date()+timedelta(days=90)).isoformat(),since="2024-01-01",color="Blanc",admin="Actif")],
+    "clients":[dict(id=1,first="Rayane",last="Test",cin="DEMO-1",phone="0600000000",email=None,address=None,license="TEST",expires=(now.date()+timedelta(days=90)).isoformat())],
+    "contracts":[dict(id=1,car=1,client=1,created=stamp(-55),start=stamp(-51),finish=stamp(-3),status="Clôturé",price=200,limit=500,extra=2,late=100,
+        number="FAC-DEMO-1",issued=stamp(0),paid=True,paidAt=stamp(0),billedClient="Identité figée · DEMO-1",billedCar="Véhicule figé · TEST-1",
+        bill=dict(duration=2,delay=1,excess=50,baseCost=400,delayCost=100,extraCost=100,total=600))],
+    "maintenance":[], "alerts":[], "conflicts":[], "version":"version-test"
+}
+class Handler(SimpleHTTPRequestHandler):
+    def do_GET(self):
+        path=urlsplit(self.path).path
+        if path=="/api/state": return self.send_json(dict(state=state,user="demo"))
+        if path=="/api/availability": return self.send_json(dict(ids=[1]))
+        if path=="/agence": self.path="/index.html"
+        return super().do_GET()
+    def send_json(self,payload):
+        data=json.dumps(payload).encode()
+        self.send_response(200);self.send_header("Content-Type","application/json");self.end_headers();self.wfile.write(data)
+    def log_message(self,*args): pass
+
+def main():
+    server=ThreadingHTTPServer(("127.0.0.1",0),partial(Handler,directory=ROOT/"front end"))
+    threading.Thread(target=server.serve_forever,daemon=True).start()
+    errors=[]
+    try:
+        with sync_playwright() as p:
+            executable=os.environ.get("MOTORA_CHROMIUM") or shutil.which("chromium")
+            browser=p.chromium.launch(executable_path=executable,headless=True,args=["--no-sandbox"])
+            page=browser.new_page(viewport={"width":1440,"height":1000})
+            page.on("pageerror",lambda e:errors.append(str(e)))
+            page.goto(f"http://127.0.0.1:{server.server_port}/agence")
+            expect(page.get_by_role("heading",name="Tableau de bord")).to_be_visible()
+            expect(page.get_by_text("Encaissements du mois")).to_be_visible()
+            page.locator('button[data-do="go cars"]').click()
+            page.locator("#from").fill(stamp(2))
+            page.locator("#until").fill(stamp(4))
+            expect(page.get_by_text("Disponible sur la période",exact=True)).to_be_visible()
+            page.locator('button[data-do="go invoices"]').click()
+            page.locator('button[data-do="view invoices 1"]').click()
+            expect(page.get_by_text("Identité figée",exact=False)).to_be_visible()
+            expect(page.get_by_text("Réglée le",exact=False)).to_be_visible()
+            expect(page.locator("dialog")).to_contain_text("600")
+            page.locator('dialog button[data-do="close"]').click()
+            page.locator('button[data-do="go maintenance"]').click()
+            page.locator('button[data-do="edit maintenance"]').click()
+            expect(page.locator('select[name="type"]')).to_be_visible()
+            expect(page.locator('select[name="type"] option')).to_have_count(5)
+            assert not errors,errors
+            browser.close()
+        print("PASS : tableau de bord, recherche serveur simulée, facture figée et formulaire maintenance.")
+    finally: server.shutdown()
+
+if __name__=="__main__":main()
