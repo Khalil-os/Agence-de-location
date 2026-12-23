@@ -4,8 +4,8 @@
 
 | Vérification | Résultat |
 |---|---|
-| `python -m unittest discover -s tests -v` | 26 tests réussis : 22 métier et 4 lecteur de scripts SQL. |
-| `node tests/test_frontend.js` | 8 assertions réussies : disponibilité, chevauchement, retard non résolu, entretien et agrégation monétaire. |
+| `python -m unittest discover -s tests -v` | 28 tests réussis : 24 métier et 4 lecteur de scripts SQL. |
+| `node tests/test_frontend.js` | 16 assertions réussies : disponibilité, chevauchement, retard non résolu, entretien et agrégation monétaire, distinction des réservations et conservation du véhicule choisi. |
 | `python -m compileall` | Fichiers Python compilables avec Python 3.12.16 (contrôle de syntaxe, pas d'installation des dépendances). |
 | `node --check` | Les 6 fichiers JS passent le contrôle de syntaxe (Node 24). |
 | Scripts SQL | Trois scripts découpés sans instruction incomplète; 9 tables, 3 vues, 5 triggers détectés. Ne constitue pas une exécution MySQL. |

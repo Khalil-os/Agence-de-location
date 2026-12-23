@@ -39,6 +39,7 @@ const labels = {
   inside: 'État intérieur',
   notes: 'Observations',
   actual: 'Fin réelle',
+  actualStart: 'Début réel',
   created: 'Création'
 }
 const fields = {
@@ -54,7 +55,8 @@ const fields = {
 const enums = {
   fuel: ['Essence', 'Diesel', 'Électrique', 'Hybride'],
   gear: ['Manuelle', 'Automatique'],
-  admin: ['Actif', 'Suspendu', 'Retiré']
+  admin: ['Actif', 'Suspendu', 'Retiré'],
+  type: ['Vidange', 'Visite technique', 'Réparation', 'Pneumatiques', 'Autre']
 }
 const numeric = 'mid seats price km oil car client limit extra late cost level'.split(' ')
 const optional = ['email', 'address', 'description', 'notes', 'visit']
@@ -69,8 +71,7 @@ function field(k, v) {
   const type = numeric.includes(k) ? 'number' : ['since', 'visit', 'expires'].includes(k) ? 'date' : [
     'time', 'actual', 'start', 'finish'
   ].includes(k) ? 'datetime-local' : k === 'email' ? 'email' : 'text'
-  const attrs = 'name="' + k + '" ' + (optional.includes(k) ? '' : 'required') + (k === 'type' ?
-    ' list="interventions"' : '')
+  const attrs = 'name="' + k + '" ' + (optional.includes(k) ? '' : 'required')
   return '<label>' + labels[k] + (opts ? '<select ' + attrs + '>' + opts.map(([id, t]) =>
       '<option value="' + id + '" ' + (id === v ? 'selected' : '') + '>' + esc(t) + '</option>').join(
     '') + '</select>' :
@@ -84,9 +85,6 @@ function form(title, keys, data, submit, action) {
     '</div><p id="hint"></p><div role="alert"></div><footer>' + btn('close', 'Annuler') +
     '<button class="primary">' + submit + '</button></footer></form>')
   const f = modal.querySelector('form')
-  if (f.elements.type) f.insertAdjacentHTML('beforeend',
-    '<datalist id="interventions"><option>Vidange</option><option>Visite technique</option><option>Réparation</option><option>Pneumatiques</option></datalist>'
-    )
   f.onsubmit = async e => {
     e.preventDefault()
     const v = Object.fromEntries([...new FormData(f)].map(([k, s]) => [k, numeric.includes(k) ? Number(
@@ -166,8 +164,10 @@ function edit(k, id, preset = {}) {
           active(x) && x.car === old.id)) return 'Ce véhicule a des opérations en cours ou planifiées.'
     }
     if (v.start) {
+      if (!v.car) return 'Sélectionnez un véhicule disponible.'
       if (v.finish <= v.start) return 'La fin doit suivre le début.'
-      if (get('cars', v.car).admin !== 'Actif' || conflict(v.car, v.start, v.finish, old))
+      if (v.finish <= now()) return 'La période est déjà terminée.'
+      if (get('cars', v.car).admin !== 'Actif' || conflict(v.car, v.start, v.finish, old, k === 'contracts'))
       return 'Véhicule indisponible sur cette période.'
       if (k === 'contracts' && get('clients', v.client).expires < v.finish.slice(0, 10))
       return 'Permis expiré avant la fin du contrat.'
@@ -182,18 +182,19 @@ function edit(k, id, preset = {}) {
     price
   } = f.elements
   let preferred = old?.car ?? preset.car
+  if (preferred != null) car.value = preferred
 
   function update(e) {
     if (e?.target === car) preferred = Number(car.value)
-    const valid = start.value && finish.value > start.value
+    const valid = start.value && finish.value > start.value && finish.value > now()
     for (let opt of car.options) {
       const c = get('cars', opt.value)
-      opt.disabled = c.admin !== 'Actif' || valid && conflict(c.id, start.value, finish.value, old)
+      opt.disabled = c.admin !== 'Actif' || valid && conflict(c.id, start.value, finish.value, old, k === 'contracts')
     }
     const selected = car.value
-    if (car.selectedOptions[0]?.disabled || !selected) car.selectedIndex = [...car.options].findIndex(opt =>
-      !opt.disabled && (preferred == null || Number(opt.value) === preferred))
-    if (price && car.value && (selected !== car.value || e?.target === car)) price.value = model(get('cars',
+    if (car.selectedOptions[0]?.disabled || !selected)
+      car.selectedIndex = vehicleIndex(car.options, preferred)
+    if (price && car.value && ((preferred == null && selected !== car.value) || e?.target === car)) price.value = model(get('cars',
       car.value)).price
     $('#hint').textContent = !valid ? 'Vérifiez la période.' : !car.value ?
       'Indisponible. Modifiez la période ou sélectionnez un véhicule libre.' : price ? days(start.value,
@@ -219,13 +220,12 @@ function details(keys, x) {
 function view(k, id) {
   const x = get(k === 'invoices' ? 'contracts' : k, id)
   if (k === 'invoices') {
-    let b = bill(x),
-      p = get('clients', x.client)
+    let b = bill(x)
     const line = (title, sum) => '<div class="charge">' + title + '<b>' + money(sum) + '</b></div>'
-    show('Facture ' + esc(x.number), '<h3>Motora · Casablanca</h3>' + badge(payment(x)) + '<p>' + personOf(
-        x) + ' · ' + esc(p.cin) + '<br>' + esc(vehicle(carOf(x)) + ' · ' + carOf(x).plate) +
-      '<br>Contrat CT-' + id + ' · Émise le ' + stamp(x.issued) + '</p>' +
-      line('Location · ' + b.duration + ' j × ' + money(x.price), b.duration * x.price) + line(
+    show('Facture ' + esc(x.number), '<h3>Motora · Casablanca</h3>' + badge(payment(x)) + '<p>' + esc(x.billedClient) + '<br>' + esc(x.billedCar) +
+      '<br>Contrat CT-' + id + ' · Émise le ' + stamp(x.issued) +
+      (x.paidAt ? '<br>Réglée le ' + stamp(x.paidAt) : '') + '</p>' +
+      line('Location · ' + b.duration + ' j × ' + money(x.price), b.baseCost) + line(
         'Retard · ' + b.delay + ' j × ' + money(x.late), b.delayCost) + line('Dépassement · ' + b.excess +
         ' km × ' + money(x.extra), b.extraCost) + line('<strong>Total</strong>', b.total) +
       '<footer>' + btn('view contracts ' + id, 'Contrat') + btn('print', 'Imprimer') + (!x.paid ? btn(
@@ -241,6 +241,8 @@ function view(k, id) {
   } [k]
   let body = (k === 'cars' ? '<div class="large">' + photo(x) + '</div>' + badge(state(x)) : x.status ?
     badge(x.status) : '') + details((x.created ? 'created ' : '') + fields[k], x)
+  const conflictInfo = (db.conflicts || []).find(y => y.kind === k && y.id === id)
+  if (conflictInfo) body += '<p role="alert">' + esc(conflictInfo.reason) + '</p>'
   let actions = ''
   if (k === 'clients' || k === 'cars') {
     const history = db.contracts.filter(t => id === t[k === 'cars' ? 'car' : 'client'])
@@ -248,8 +250,8 @@ function view(k, id) {
       'view contracts ' + t.id, 'CT-' + t.id + ' · ' + fmt(t.start) + ' → ' + fmt(t.finish) + ' ' +
       badge(t.status) + icon('right'), 'row')).join('')
   }
-  if (!x.status || x.status.startsWith('Planif')) actions += btn('edit ' + k + ' ' + id, 'Modifier') + btn(
-    'delete ' + k + ' ' + id, 'Supprimer', 'danger')
+  if (!x.status || x.status.startsWith('Planif')) actions += btn('edit ' + k + ' ' + id, 'Modifier')
+  if (!x.status) actions += btn('delete ' + k + ' ' + id, 'Supprimer', 'danger')
   if (k === 'cars' && x.admin === 'Actif') actions += btn('book ' + id, 'Créer un contrat', 'primary')
   if (k === 'clients') actions += btn('rent ' + id, 'Créer un contrat', 'primary')
   if (k === 'contracts') {
@@ -259,6 +261,7 @@ function view(k, id) {
         details(fields[key], x[key])
     if (x.number) actions += btn('view invoices ' + id, 'Voir la facture', 'primary')
   }
+  if (x.actualStart) body += details('actualStart', x)
   if (x.actual) body += details(fields.done, x)
   if (x.status?.startsWith('Planif')) actions += btn('cancel ' + k + ' ' + id, 'Annuler') + btn('start ' +
     k + ' ' + id, k === 'contracts' ? 'État de départ' : 'Démarrer', 'primary')
@@ -272,6 +275,8 @@ function processStep(k, id, start) {
     c = carOf(x)
   if (start && [...db.contracts, ...db.maintenance].some(y => y.car === x.car && y.status === 'En cours'))
     return show('Véhicule occupé', 'Terminez d’abord l’opération en cours.')
+  if (start && k === 'contracts' && (db.conflicts || []).some(y => y.kind === k && y.id === id))
+    return show('Contrat à régulariser', esc((db.conflicts || []).find(y => y.kind === k && y.id === id).reason));
   if (start && k === 'maintenance') {
     if (x.start > now() || x.finish <= now()) return show('Hors période',
       'Modifiez les dates de l’intervention avant de démarrer.')
@@ -295,10 +300,11 @@ function processStep(k, id, start) {
     if (v.km < c.km) return 'Minimum requis · ' + num(c.km) + ' km'
     if ((v.time || v.actual) > now()) return 'La date réelle ne peut pas être dans le futur.'
     if (step === 'done') {
-      if (v.actual < x.start) return 'Fin antérieure au début.'
+      if (v.actual < (x.actualStart || x.start)) return 'Fin antérieure au début.'
       if (v.oil != null && v.oil <= v.km) return 'Vérifiez le seuil de vidange.'
       if (more && !v.visit && more === ' visit') return 'Indiquez la prochaine visite.'
-    } else if (!start && v.time < x.departure.time) return 'Retour antérieur au départ.'
+    } else if (start && (v.time < x.start || v.time >= x.finish)) return 'Le départ doit se situer dans la période prévue.'
+    else if (!start && v.time < x.departure.time) return 'Retour antérieur au départ.'
     return commit(start ? 'start' : 'finish', k, id, v, step === 'arrival' ? 'invoices' : k)
   })
 }

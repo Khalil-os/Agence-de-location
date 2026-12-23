@@ -91,7 +91,7 @@ function go(k) {
 }
 
 function render() {
-  const count = alerts().length
+  const count = alerts().length + (db.conflicts || []).length
   $('aside').innerHTML = '<div class="brand"><i></i>Motora</div>' + Object.keys(pages).map((k, i) =>
       (['MENU PRINCIPAL', '', '', '', 'PARC AUTO', '', '', '', 'FINANCES', ''][i] ? '<small>' + [
         'MENU PRINCIPAL', '', '', '', 'PARC AUTO', '', '', '', 'FINANCES'
@@ -128,8 +128,8 @@ const nameplate = c => photo(c) + '<div>' + esc(vehicle(c)) + '<small>' + esc(c.
 const personOf = x => esc(person(get('clients', x.client)))
 const carOf = x => get('cars', x.car)
 const badge = t => '<span class="tag ' + tone(t) + '">' + esc(t) + '</span>'
-const tone = t => ['Disponible', 'Payée', 'Terminée'].includes(t) ? 'green' : ['En cours', 'En location']
-  .includes(t) ? 'blue' : t.startsWith('Planifi') ? 'purple' : ['Maintenance', 'Non payée'].includes(t) ?
+const tone = t => ['Disponible', 'Disponible sur la période', 'Payée', 'Terminée'].includes(t) ? 'green' : ['En cours', 'En location']
+  .includes(t) ? 'blue' : t.startsWith('Planifi') ? 'purple' : ['Maintenance', 'Non payée', 'Entretien requis'].includes(t) ?
   'orange' : 'gray'
 const empty = '<p class="empty">Aucun résultat</p>'
 const invoices = () => db.contracts.filter(x => x.number)
@@ -137,8 +137,8 @@ const invoices = () => db.contracts.filter(x => x.number)
 function dashboard() {
   const available = db.cars.filter(c => state(c) === 'Disponible').length
   const rented = db.contracts.filter(x => x.status === 'En cours')
-  const income = invoices().filter(x => x.paid && x.issued.startsWith(day().slice(0, 7))).reduce((s, x) =>
-    s + bill(x).total, 0)
+  const paidMonth = invoices().filter(x => x.paidAt?.startsWith(day().slice(0, 7)))
+  const income = totalMoney(paidMonth)
   const returns = rented.sort((a, b) => a.finish.localeCompare(b.finish)).slice(0, 3)
   const due = rented.filter(x => x.finish < now()).length
   const percentage = db.cars.length ? Math.round(100 * rented.length / db.cars.length) : 0
@@ -148,8 +148,7 @@ function dashboard() {
         ' en maintenance', 'green', 'cars Disponible'
       ],
       ['key', 'En location', rented.length, percentage + ' % du parc', 'blue', 'contracts En_cours'],
-      ['wallet', 'Revenus du mois', num(income) + ' <em>MAD</em>', invoices().filter(x => x.paid && x.issued
-        .startsWith(day().slice(0, 7))).length + ' factures payées', 'purple', 'invoices']
+      ['wallet', 'Encaissements du mois', num(income) + ' <em>MAD</em>', paidMonth.length + ' factures réglées', 'purple', 'invoices']
     ].map(([i, label, n, sub, t, a]) => btn('go ' + a, '<span class="tile ' + t + '">' + icon(i) +
       '</span><div>' + label + '<strong>' + n + '</strong><small>' + sub + '</small></div>', 'card stat'))
     .join('') + '</div>' + schedule() +
@@ -158,12 +157,19 @@ function dashboard() {
         personOf(x) + '</span><b class="' + (x.finish < now() ? 'overdue' : '') + '">' + (x.finish
           .startsWith(day()) ? 'Aujourd’hui' : fmt(x.finish)) + ' · ' + x.finish.slice(11) + '</b>', 'row'
         )).join('')) +
-    panel('Alertes de maintenance', 'alerts', alertRows(3)) + '</div>' + finances()
+    panel('Alertes', 'alerts', planningRows(2) + alertRows(3)) + '</div>' + finances()
 }
 
 function panel(title, k, rows) {
   return '<article class="card"><div class="heading"><h2>' + title + '</h2>' + btn('go ' + k, 'Voir tout ' +
     icon('arrow'), 'link') + '</div>' + (rows || empty) + '</article>'
+}
+
+function planningRows(n) {
+  return (db.conflicts || []).slice(0, n).map(x =>
+    btn('view ' + x.kind + ' ' + x.id, '<span class="tile orange">' + icon('clock') +
+      '</span><div>' + esc(vehicle(get('cars', x.car))) + '<small>' +
+      esc(x.reason) + '</small></div>' + icon('right'), 'row')).join('')
 }
 
 function alertRows(n) {
@@ -190,8 +196,8 @@ function schedule() {
     last = day(offset + 7)
   const events = [...db.contracts, ...db.maintenance].map(x => ({
     ...x,
-    start: x.departure?.time || x.start,
-    finish: x.actual || x.arrival?.time || x.finish
+    start: x.departure?.time || x.actualStart || x.start,
+    finish: x.status === 'En cours' && x.finish < now() ? now() : x.actual || x.arrival?.time || x.finish
   })).filter(x => !x.status.startsWith('Annul') && x.start < last && x.finish > first + 'T00:00')
 
   function pos(d) {
@@ -232,7 +238,7 @@ function settings() {
 function toolbar() {
   if (page === 'alerts') return ''
   let options = {
-    cars: ['Disponible', 'En location', 'Maintenance', 'Suspendu', 'Retiré'],
+    cars: ['Disponible', 'Réservé', 'En location', 'Maintenance prévue', 'Maintenance', 'Entretien requis', 'Suspendu', 'Retiré'],
     contracts: ['Planifié', 'En cours', 'Clôturé', 'Annulé'],
     maintenance: ['Planifiée', 'En cours', 'Terminée', 'Annulée'],
     invoices: ['Payée', 'Non payée']
@@ -262,7 +268,7 @@ function row(k, x) {
     case 'maintenance':
       return [nameplate(carOf(x)), [x.type, stamp(x.start) + ' → ' + stamp(x.finish)], x.status]
     case 'invoices':
-      return [esc(x.number), [person(get('clients', x.client)), vehicle(carOf(x)), fmt(x.issued), money(
+      return [esc(x.number), [x.billedClient, x.billedCar, fmt(x.issued), money(
         bill(x).total)], payment(x)]
   }
 }
@@ -278,15 +284,29 @@ function rows(k, q = '', status = '') {
   }).join('')
 }
 
-function list() {
-  let invalid = page === 'cars' && (from || until) && (!from || !until || until <= from)
+let availabilityRequest = 0
+async function list() {
+  const request = ++availabilityRequest
+  let invalid = page === 'cars' && (from || until) && (!from || !until || until <= from || until <= now())
   if (page === 'cars' && !invalid) {
-    $('#results').innerHTML = inventory();
+    if (!(from && until)) {
+      $('#results').innerHTML = inventory()
+      return
+    }
+    $('#results').innerHTML = '<p class="empty">Vérification des disponibilités…</p>'
+    try {
+      const result = await api('availability?' + new URLSearchParams({start: from, finish: until}))
+      if (request === availabilityRequest && page === 'cars' && $('#results'))
+        $('#results').innerHTML = inventory(new Set(result.ids))
+    } catch (error) {
+      if (request === availabilityRequest && page === 'cars' && $('#results'))
+        $('#results').innerHTML = '<p role="alert" class="empty">' + esc(error.message) + '</p>'
+    }
     return
   }
   $('#results').innerHTML = '<article class="card results">' + (invalid ?
-    '<p class="empty">Choisissez un début et une fin postérieure au début.</p>' : (page === 'alerts' ?
-      alertRows() : rows(page, query, filter)) || empty) + '</article>'
+    '<p class="empty">Choisissez une fin future, postérieure au début.</p>' : (page === 'alerts' ?
+      planningRows() + alertRows() : rows(page, query, filter)) || empty) + '</article>'
 }
 
 function search() {

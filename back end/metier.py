@@ -3,7 +3,7 @@
 import json
 import math
 import re
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from hashlib import sha256
 
@@ -103,11 +103,17 @@ ENUM = {
     "PLANIFIEE": "Planifiée",
     "TERMINEE": "Terminée",
     "ANNULEE": "Annulée",
+    "VIDANGE": "Vidange",
+    "VISITE_TECHNIQUE": "Visite technique",
+    "REPARATION": "Réparation",
+    "PNEUMATIQUES": "Pneumatiques",
+    "AUTRE": "Autre",
 }
 CHOICES = {
     "fuel": ["ESSENCE", "DIESEL", "ELECTRIQUE", "HYBRIDE"],
     "gear": ["MANUELLE", "AUTOMATIQUE"],
     "admin": ["ACTIF", "SUSPENDU", "RETIRE"],
+    "type": ["VIDANGE", "VISITE_TECHNIQUE", "REPARATION", "PNEUMATIQUES", "AUTRE"],
 }
 LENGTHS = {
     "first": 50,
@@ -144,6 +150,8 @@ def parse(keys, data):
             )
         elif k in ("km", "oil", "limit", "seats", "level", "client", "mid", "car"):
             require(type(v) is int and 0 <= v <= 2147483647)
+            if k in ("client", "car", "mid"):
+                require(v > 0, "Référence obligatoire.")
             if k == "level":
                 require(v <= 100)
             if k == "seats":
@@ -206,6 +214,7 @@ def snapshot(cur, lock=False):
                 item["created"] = serialize(row["date_creation"])
             if kind == "maintenance":
                 item.update(project("done", row))
+                item["actualStart"] = serialize(row["date_debut_reelle"])
             items.append(item)
         state[kind] = items
     contracts = {x["id"]: x for x in state["contracts"]}
@@ -219,10 +228,14 @@ def snapshot(cur, lock=False):
             number=f["numero_facture"],
             issued=serialize(f["date_emission"]),
             paid=f["statut_paiement"] == "PAYEE",
+            paidAt=serialize(f["date_paiement"]),
+            billedClient=f["nom_client_facture"],
+            billedCar=f["vehicule_facture"],
             bill={
                 "duration": int(f["jours"]),
                 "delay": int(f["retard"]),
                 "excess": int(f["km"]),
+                "baseCost": float(f["montant_location"]),
                 "delayCost": float(f["frais_retard"]),
                 "extraCost": float(f["frais_km"]),
                 "total": float(f["total"]),
@@ -234,18 +247,27 @@ def snapshot(cur, lock=False):
     state["alerts"] = [
         {"car": x["id_vehicule"], "type": x["type_alerte"]} for x in cur.fetchall()
     ]
+    # Les alertes de planning dépendent de l’heure : ne pas les inclure dans le jeton de version.
     state["version"] = sha256(json.dumps(state, sort_keys=True).encode()).hexdigest()
+    state["conflicts"] = planning_conflicts(state)
     return state
 
 
 def daily_alerts(cur):
-    # Une visite peut approcher sans que le véhicule ait été modifié.
-    cur.execute("""INSERT INTO alerte(type_alerte,message,id_vehicule)
-        SELECT 'VISITE_TECHNIQUE','Visite technique à prévoir',v.id_vehicule
-        FROM vehicule v WHERE v.etat_administratif <> 'RETIRE'
-        AND v.date_prochaine_visite <= CURDATE() + INTERVAL 15 DAY
-        AND NOT EXISTS (SELECT 1 FROM alerte a WHERE a.id_vehicule=v.id_vehicule
-            AND a.statut='OUVERTE' AND a.type_alerte='VISITE_TECHNIQUE')""")
+    """Réconcilie les deux alertes; la date peut changer sans UPDATE de vehicule."""
+    for code, condition, message in (
+        ("VISITE_TECHNIQUE", "v.date_prochaine_visite IS NOT NULL AND v.date_prochaine_visite <= CURDATE() + INTERVAL 15 DAY", "Visite technique à prévoir"),
+        ("VIDANGE", "v.km_prochaine_vidange <= v.kilometrage_actuel + 500", "Vidange à prévoir"),
+    ):
+        eligible = "v.etat_administratif <> 'RETIRE' AND (" + condition + ")"
+        cur.execute(f"""UPDATE alerte a JOIN vehicule v USING (id_vehicule)
+            SET a.statut='RESOLUE', a.date_resolution=NOW()
+            WHERE a.statut='OUVERTE' AND a.type_alerte=%s AND NOT ({eligible})""", (code,))
+        cur.execute(f"""INSERT INTO alerte(type_alerte,message,id_vehicule)
+            SELECT %s,%s,v.id_vehicule FROM vehicule v WHERE {eligible}
+            AND NOT EXISTS (SELECT 1 FROM alerte a WHERE a.id_vehicule=v.id_vehicule
+               AND a.statut='OUVERTE' AND a.type_alerte=%s)
+            ON DUPLICATE KEY UPDATE id_alerte=alerte.id_alerte""", (code,message,code))
 
 
 def record(cur, table, columns, row_id=None):
@@ -271,28 +293,101 @@ def find(state, kind, idx):
     raise Invalid("Fiche introuvable. Actualisez la page.")
 
 
-def check_slot(state, car, start, finish, old=None, starting=False):
+def operation_window(item):
+    """Périodes semi-ouvertes [début, fin), réelles si connues."""
+    left = item.get("departure", {}).get("time") or item.get("actualStart") or item["start"]
+    right = item.get("arrival", {}).get("time") or item.get("actual") or item["finish"]
+    return datetime.fromisoformat(left), datetime.fromisoformat(right)
+
+
+def overlaps(start, finish, left, right):
+    return start < right and left < finish
+
+
+def critical_reason(car, planned_end):
+    if car["km"] >= car["oil"]:
+        return "Vidange échue : effectuez la maintenance avant une location."
+    if car.get("visit") and date.fromisoformat(car["visit"]) < planned_end.date():
+        return "Visite technique échue avant la fin prévue du contrat."
+    return None
+
+
+def check_slot(state, car, start, finish, old=None, starting=False, rental=True, now=None):
+    now = now or datetime.now()
     require(car["admin"] == "Actif", "Véhicule non actif.")
     require(start < finish, "La fin doit suivre le début.")
+    if rental:
+        reason = critical_reason(car, max(finish, now))
+        require(not reason, reason)
     for item in state["contracts"] + state["maintenance"]:
-        if (
-            item is old
-            or item["car"] != car["id"]
-            or item["status"].startswith("Annul")
-        ):
+        if item is old or item["car"] != car["id"] or item["status"].startswith("Annul"):
             continue
-        left = datetime.fromisoformat(
-            item.get("departure", {}).get("time", item["start"])
-        )
-        right = datetime.fromisoformat(
-            item.get("arrival", {}).get("time") or item.get("actual") or item["finish"]
-        )
-        if item["status"] == "En cours" and (starting or start <= datetime.now()):
-            raise Invalid("Terminez d’abord l’opération en cours.")
-        require(
-            start >= right or finish <= left,
-            "Le véhicule est occupé sur cette période.",
-        )
+        left, right = operation_window(item)
+        if item["status"] == "En cours":
+            if starting:
+                raise Invalid("Terminez d’abord l’opération en cours.")
+            # Au-delà de la fin prévue, l'heure de libération n'est plus connue.
+            if right <= now and finish > left:
+                raise Invalid("Retour ou fin d’intervention incertaine : véhicule indisponible.")
+            if start <= now < finish:
+                raise Invalid("Véhicule encore engagé.")
+        require(not overlaps(start, finish, left, right), "Le véhicule est occupé sur cette période.")
+
+
+def availability(state, start, finish, rental=True, now=None):
+    require(start < finish, "La fin doit suivre le début.")
+    now = now or datetime.now()
+    require(finish > now, "La période est déjà terminée.")
+    available = []
+    for car in state["cars"]:
+        try:
+            check_slot(state, car, start, finish, rental=rental, now=now)
+        except Invalid:
+            continue
+        available.append(car["id"])
+    return available
+
+
+def planning_conflicts(state, now=None):
+    """Signale les réservations à replanifier; ne bloque jamais un retour réel."""
+    now = now or datetime.now()
+    conflicts = []
+    operations = [("contracts", x) for x in state["contracts"]] + [
+        ("maintenance", x) for x in state["maintenance"]]
+    for kind, plan in operations:
+        if not plan["status"].startswith("Planifi"):
+            continue
+        start, finish = operation_window(plan)
+        car = find(state, "cars", plan["car"])
+        reason = critical_reason(car, max(finish, now)) if kind == "contracts" else None
+        if not reason:
+            for _, other in operations:
+                if other is plan or other["car"] != plan["car"] or other["status"].startswith("Annul"):
+                    continue
+                left, right = operation_window(other)
+                if (other["status"] == "En cours" and right <= now and finish > left) or overlaps(start, finish, left, right):
+                    reason = "Conflit de planning : véhicule à réaffecter ou période à modifier."
+                    break
+        if reason:
+            conflicts.append({"kind": kind, "id": plan["id"], "car": plan["car"], "reason": reason})
+    return conflicts
+
+
+def invoice_values(state, x, car, actual_time, actual_km):
+    departure = x["departure"]
+    planned_start, planned_end = datetime.fromisoformat(x["start"]), datetime.fromisoformat(x["finish"])
+    duration = math.ceil((planned_end - planned_start).total_seconds() / 86400)
+    delay = max(0, math.ceil((actual_time - planned_end).total_seconds() / 86400))
+    extra = max(0, actual_km - departure["km"] - x["limit"])
+    price, late, rate = (Decimal(str(x[key])) for key in ("price", "late", "extra"))
+    client = find(state, "clients", x["client"])
+    model = find(state, "models", car["mid"])
+    return {
+        "nom_client_facture": f"{client['first']} {client['last']} · {client['cin']}",
+        "vehicule_facture": f"{model['brand']} {model['model']} · {car['plate']}",
+        "jours_factures": duration, "jours_retard": delay, "km_supplementaires": extra,
+        "montant_location": duration * price, "montant_retard": delay * late, "montant_km": extra * rate,
+    }
 
 
 def edit(cur, state, kind, old, data):
@@ -311,8 +406,15 @@ def edit(cur, state, kind, old, data):
                     ),
                     "Véhicule engagé.",
                 )
+    if kind == "clients" and old:
+        for x in state["contracts"]:
+            if x["client"] == old["id"] and x["status"] in ("Planifié", "En cours"):
+                require(v["expires"] >= datetime.fromisoformat(x["finish"]).date(),
+                        "Ce permis ne couvrirait plus un contrat engagé.")
     if kind in ("contracts", "maintenance"):
-        check_slot(state, find(state, "cars", v["car"]), v["start"], v["finish"], old)
+        require(v["finish"] > datetime.now(), "La période est déjà terminée.")
+        check_slot(state, find(state, "cars", v["car"]), v["start"], v["finish"], old,
+                   rental=kind == "contracts")
         if kind == "contracts":
             client = find(state, "clients", v["client"])
             require(
@@ -328,7 +430,10 @@ def inspect_car(cur, state, x, car, starting, data):
     require(v["km"] >= car["km"], "Le kilométrage ne peut pas diminuer.")
     finish = datetime.fromisoformat(x["finish"])
     if starting:
+        require(datetime.fromisoformat(x["start"]) <= v["time"] < finish,
+                "Le départ doit se situer dans la période réservée.")
         check_slot(state, car, v["time"], finish, x, True)
+        require(v["km"] < car["oil"], "Vidange échue au kilométrage de départ.")
         require(
             find(state, "clients", x["client"])["expires"] >= x["finish"][:10],
             "Permis expiré.",
@@ -339,40 +444,23 @@ def inspect_car(cur, state, x, car, starting, data):
             and v["time"] >= datetime.fromisoformat(x["departure"]["time"]),
             "Retour antérieur au départ.",
         )
-        delay = math.ceil((v["time"] - finish).total_seconds() / 86400)
-        extra = v["km"] - x["departure"]["km"] - x["limit"]
+        require(v["km"] >= x["departure"]["km"], "Kilométrage inférieur au départ.")
+    # Le fait réel doit être enregistré même si le retour chevauche une prochaine réservation.
+    record(cur, "etat_des_lieux", dict(**mapped("inspection", v),
+           id_contrat=x["id"], type_etat="DEPART" if starting else "RETOUR"))
+    if not starting:
+        invoice = invoice_values(state, x, car, v["time"], v["km"])
         for reason, qty, rate in [
-            ("RETARD", delay, x["late"]),
-            ("KILOMETRAGE", extra, x["extra"]),
+            ("RETARD", invoice["jours_retard"], x["late"]),
+            ("KILOMETRAGE", invoice["km_supplementaires"], x["extra"]),
         ]:
             if qty > 0:
-                record(
-                    cur,
-                    "penalite",
-                    {
-                        "type_penalite": reason,
-                        "quantite": qty,
-                        "montant_unitaire": rate,
-                        "id_contrat": x["id"],
-                    },
-                )
-        record(
-            cur,
-            "facture",
-            {
-                "numero_facture": f"FAC-{date.today().year}-{x['id']:05d}",
-                "id_contrat": x["id"],
-            },
-        )
-    record(
-        cur,
-        "etat_des_lieux",
-        dict(
-            **mapped("inspection", v),
-            id_contrat=x["id"],
-            type_etat="DEPART" if starting else "RETOUR",
-        ),
-    )
+                record(cur, "penalite", {
+                    "type_penalite": reason, "quantite": qty,
+                    "montant_unitaire": Decimal(str(rate)), "id_contrat": x["id"],
+                })
+        record(cur, "facture", dict(invoice,
+            numero_facture=f"FAC-{date.today().year}-{x['id']:05d}", id_contrat=x["id"]))
     record(cur, "vehicule", {"kilometrage_actuel": v["km"]}, car["id"])
     record(cur, "contrat", {"statut": "EN_COURS" if starting else "CLOTURE"}, x["id"])
 
@@ -384,18 +472,20 @@ def service(cur, state, x, car, starting, data):
         require(
             start <= datetime.now() < finish, "Modifiez les dates de l’intervention."
         )
-        check_slot(state, car, start, finish, x, True)
-        record(cur, "maintenance", {"statut": "EN_COURS"}, x["id"])
+        actual_start = datetime.now().replace(second=0, microsecond=0)
+        require(start <= actual_start < finish, "Modifiez les dates de l’intervention.")
+        check_slot(state, car, actual_start, finish, x, True, rental=False)
+        record(cur, "maintenance", {"statut": "EN_COURS", "date_debut_reelle": actual_start}, x["id"])
         return
     v = parse(COLUMNS["done"], data)
-    require(start <= v["actual"] <= datetime.now(), "Fin réelle incorrecte.")
+    require(x.get("actualStart") and datetime.fromisoformat(x["actualStart"]) <= v["actual"] <= datetime.now(), "Fin réelle incorrecte.")
     require(v["km"] >= car["km"], "Vérifiez le kilométrage.")
     updates = {"kilometrage_actuel": v["km"]}
-    if x["type"].casefold() == "vidange":
+    if x["type"] == "Vidange":
         oil = parse(["oil"], data)["oil"]
         require(oil > v["km"], "Vérifiez la prochaine vidange.")
         updates["km_prochaine_vidange"] = oil
-    if x["type"].casefold() == "visite technique":
+    if x["type"] == "Visite technique":
         visit = parse(["visit"], data)["visit"]
         require(visit and visit > date.today(), "Vérifiez la prochaine visite.")
         updates["date_prochaine_visite"] = visit
@@ -422,9 +512,8 @@ def change(cur, state, payload):
         require(old)
         table = TABLE[kind]
         if action == "delete":
-            if kind == "cars":
-                # Les alertes dépendent du véhicule : les retirer avant sa suppression.
-                cur.execute("DELETE FROM alerte WHERE id_vehicule=%s", (idx,))
+            require(kind not in ("contracts", "maintenance"),
+                    "Annulez l’opération pour conserver son historique.")
             cur.execute(f"DELETE FROM {table} WHERE id_{table}=%s", (idx,))
         else:
             require(kind in ("contracts", "maintenance"))
@@ -437,7 +526,7 @@ def change(cur, state, payload):
     elif action == "paid":
         require(kind == "contracts" and old and old.get("number") and not old["paid"])
         cur.execute(
-            "UPDATE facture SET statut_paiement='PAYEE' WHERE id_contrat=%s", (idx,)
+            "UPDATE facture SET statut_paiement='PAYEE', date_paiement=NOW() WHERE id_contrat=%s AND statut_paiement='NON_PAYEE'", (idx,)
         )
     else:
         require(

@@ -8,8 +8,8 @@ from pathlib import Path
 
 import mysql.connector
 
-FILE = Path(os.environ["LOCALAPPDATA"]) / "Motora" / "config.dpapi"
-DATABASE = "agence_location"
+FILE = Path(os.environ["LOCALAPPDATA"]) / "MotoraV2" / "config.dpapi"
+DATABASE = "agence_location_v2"
 
 
 class Blob(ct.Structure):
@@ -48,6 +48,7 @@ def connect(cfg=None, schema=DATABASE):
         host="127.0.0.1",
         port=3306,
         database=schema,
+        autocommit=False,
         charset="utf8mb4",
         connection_timeout=5,
         allow_local_infile=False,

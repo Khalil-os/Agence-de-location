@@ -81,6 +81,18 @@ class Rules(unittest.TestCase):
         self.car["visit"]=self.now.date().isoformat()
         with self.assertRaisesRegex(m.Invalid,"Visite"): self.slot(48,72)
 
+    def test_elapsed_period_is_not_bookable(self):
+        for end in (self.now, self.now - timedelta(minutes=1)):
+            with self.assertRaises(m.Invalid):
+                m.availability(self.state, self.now - timedelta(hours=1), end, now=self.now)
+
+    def test_demo_invoice_500(self):
+        x = contract(self.now, "En cours", -1, 47)
+        x["departure"] = {"km": 10000, "time": x["start"]}
+        bill = m.invoice_values(self.state, x, self.car, self.now, 10550)
+        self.assertEqual((bill["montant_location"], bill["montant_retard"], bill["montant_km"]),
+                         (Decimal("400"), Decimal("0"), Decimal("100")))
+
     def test_availability(self):
         self.assertEqual(m.availability(self.state,self.now,self.now+timedelta(hours=2),now=self.now),[1])
         self.car["admin"]="Retiré"

@@ -30,17 +30,41 @@ const vehicle = c => model(c).brand + ' ' + model(c).model
 const person = p => p.first + ' ' + p.last
 const active = x => ['En cours', 'Planifié', 'Planifiée'].includes(x.status)
 
-function conflict(id, start, finish, skip) {
-  return [...db.contracts, ...db.maintenance].some(x => x !== skip && x.car === id && !x.status.startsWith(
-    'Annul') && (x.departure?.time || x.start) < finish && ((x.actual || x.arrival?.time || x.finish) >
-    start || x.status === 'En cours' && start <= now()))
+const windowOf = x => [x.departure?.time || x.actualStart || x.start,
+  x.arrival?.time || x.actual || x.finish]
+function critical(c, finish = now()) {
+  return c.km >= c.oil || (c.visit && c.visit < (finish > now() ? finish : now()).slice(0, 10))
+}
+// Préfiltrage ergonomique. Le serveur revérifie toutes les écritures sous verrou.
+function conflict(id, start, finish, skip, rental = true) {
+  const c = get('cars', id)
+  if (!c || c.admin !== 'Actif' || finish <= start || (rental && critical(c, finish))) return true
+  const current = now()
+  return [...db.contracts, ...db.maintenance].some(x => {
+    if (x === skip || x.car !== id || x.status.startsWith('Annul')) return false
+    const [left, right] = windowOf(x)
+    if (x.status === 'En cours' && ((right <= current && finish > left) || start <= current && current < finish)) return true
+    return start < right && left < finish
+  })
 }
 
 function state(c) {
   if (c.admin !== 'Actif') return c.admin
-  const busy = x => x.car === c.id && (x.status === 'En cours' || active(x) && x.start <= now() && x
-    .finish > now())
-  return db.maintenance.some(busy) ? 'Maintenance' : db.contracts.some(busy) ? 'En location' : 'Disponible'
+  const current = now()
+  const running = x => x.car === c.id && x.status === 'En cours'
+  const planned = x => x.car === c.id && x.status.startsWith('Planifi') &&
+    x.start <= current && current < x.finish
+  if (db.contracts.some(running)) return 'En location'
+  if (db.maintenance.some(running)) return 'Maintenance'
+  if (db.contracts.some(planned)) return 'Réservé'
+  if (db.maintenance.some(planned)) return 'Maintenance prévue'
+  return critical(c) ? 'Entretien requis' : 'Disponible'
+}
+
+// Ne jamais remplacer silencieusement un véhicule choisi par l'agent.
+function vehicleIndex(options, preferred) {
+  return [...options].findIndex(opt => !opt.disabled &&
+    (preferred == null || Number(opt.value) === preferred))
 }
 
 function alerts() {
@@ -56,3 +80,6 @@ function alerts() {
   })
 }
 const bill = x => x.bill
+
+const cents = n => Math.round(Number(n) * 100)
+const totalMoney = xs => xs.reduce((sum, x) => sum + cents(x.bill.total), 0) / 100

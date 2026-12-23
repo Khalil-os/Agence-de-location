@@ -1,6 +1,6 @@
 -- Jeu de démonstration Motora. Toutes les identités sont fictives.
 -- Exécuter le fichier entier. Aucun ajout si une des neuf tables contient des données.
-USE agence_location;
+USE agence_location_v2;
 SET NAMES utf8mb4;
 START TRANSACTION;
 SET @vide = NOT EXISTS (SELECT 1 FROM modele)
@@ -93,9 +93,9 @@ SELECT * FROM (
     UNION ALL SELECT 19, @jour - INTERVAL 4 DAY + INTERVAL 8 HOUR, @jour - INTERVAL 2 DAY + INTERVAL 8 HOUR, @jour + INTERVAL 1 DAY + INTERVAL 10 HOUR, 300, 1000, 2, 150, 'EN_COURS', 1, 1
     UNION ALL SELECT 20, @jour - INTERVAL 1 DAY + INTERVAL 8 HOUR, @jour + INTERVAL 1 DAY + INTERVAL 10 HOUR, @jour + INTERVAL 4 DAY + INTERVAL 17 HOUR, 450, 1000, 2, 150, 'PLANIFIE', 2, 2
     UNION ALL SELECT 21, @jour - INTERVAL 3 DAY + INTERVAL 8 HOUR, @jour - INTERVAL 1 DAY + INTERVAL 10 HOUR, @jour + INTERVAL 2 DAY + INTERVAL 17 HOUR, 350, 1000, 2, 150, 'EN_COURS', 3, 3
-    UNION ALL SELECT 22, @jour + INTERVAL 0 DAY + INTERVAL 8 HOUR, @jour + INTERVAL 2 DAY + INTERVAL 10 HOUR, @jour + INTERVAL 5 DAY + INTERVAL 17 HOUR, 550, 1000, 2, 150, 'PLANIFIE', 4, 4
+    UNION ALL SELECT 22, LEAST(@jour + INTERVAL 8 HOUR,NOW()), @jour + INTERVAL 2 DAY + INTERVAL 10 HOUR, @jour + INTERVAL 5 DAY + INTERVAL 17 HOUR, 550, 1000, 2, 150, 'PLANIFIE', 4, 4
     UNION ALL SELECT 23, @jour - INTERVAL 5 DAY + INTERVAL 8 HOUR, @jour - INTERVAL 3 DAY + INTERVAL 9 HOUR, @jour + INTERVAL 0 DAY + INTERVAL 16 HOUR, 250, 1000, 2, 150, 'EN_COURS', 5, 5
-    UNION ALL SELECT 24, @jour + INTERVAL 0 DAY + INTERVAL 8 HOUR, @jour + INTERVAL 2 DAY + INTERVAL 10 HOUR, @jour + INTERVAL 4 DAY + INTERVAL 17 HOUR, 250, 750, 2, 150, 'PLANIFIE', 6, 5
+    UNION ALL SELECT 24, LEAST(@jour + INTERVAL 8 HOUR,NOW()), @jour + INTERVAL 2 DAY + INTERVAL 10 HOUR, @jour + INTERVAL 4 DAY + INTERVAL 17 HOUR, 250, 750, 2, 150, 'PLANIFIE', 6, 5
     UNION ALL SELECT 25, @jour - INTERVAL 6 DAY + INTERVAL 8 HOUR, @jour - INTERVAL 4 DAY + INTERVAL 9 HOUR, @jour + INTERVAL 0 DAY + INTERVAL 19 HOUR, 950, 1250, 2, 150, 'EN_COURS', 7, 6
     UNION ALL SELECT 26, @jour - INTERVAL 3 DAY + INTERVAL 8 HOUR, @jour - INTERVAL 1 DAY + INTERVAL 10 HOUR, @jour + INTERVAL 3 DAY + INTERVAL 17 HOUR, 270, 1250, 2, 150, 'EN_COURS', 8, 7
     UNION ALL SELECT 27, @jour - INTERVAL 4 DAY + INTERVAL 8 HOUR, @jour - INTERVAL 2 DAY + INTERVAL 10 HOUR, @jour + INTERVAL 2 DAY + INTERVAL 17 HOUR, 300, 1250, 2, 150, 'EN_COURS', 9, 9
@@ -151,48 +151,47 @@ SELECT * FROM (
     UNION ALL SELECT 'DEPART', @jour - INTERVAL 6 DAY + INTERVAL 10 HOUR, 38180, 95, 'Bon état', 'Propre', 28
 ) AS exemples WHERE @vide;
 
--- PENALITE (8)
+-- PENALITE : dérivées des relevés réels des contrats clôturés.
 INSERT INTO penalite (type_penalite, quantite, montant_unitaire, id_contrat)
-SELECT * FROM (
-    SELECT 'RETARD' AS type_penalite, 1 AS quantite, 150 AS montant_unitaire, 1 AS id_contrat
-    UNION ALL SELECT 'KILOMETRAGE', 46, 2, 2
-    UNION ALL SELECT 'RETARD', 1, 150, 6
-    UNION ALL SELECT 'KILOMETRAGE', 50, 2, 6
-    UNION ALL SELECT 'KILOMETRAGE', 54, 2, 10
-    UNION ALL SELECT 'RETARD', 1, 150, 11
-    UNION ALL SELECT 'KILOMETRAGE', 58, 2, 14
-    UNION ALL SELECT 'RETARD', 1, 150, 16
-) AS exemples WHERE @vide;
+SELECT 'RETARD', CEIL(TIMESTAMPDIFF(SECOND,c.date_fin_prevue,r.date_heure)/86400),
+       c.tarif_penalite_retard,c.id_contrat
+FROM contrat c JOIN etat_des_lieux r ON r.id_contrat=c.id_contrat AND r.type_etat='RETOUR'
+WHERE @vide AND c.statut='CLOTURE' AND r.date_heure > c.date_fin_prevue;
+INSERT INTO penalite (type_penalite, quantite, montant_unitaire, id_contrat)
+SELECT 'KILOMETRAGE',r.kilometrage-d.kilometrage-c.kilometrage_autorise,
+       c.tarif_km_supplementaire,c.id_contrat
+FROM contrat c JOIN etat_des_lieux d ON d.id_contrat=c.id_contrat AND d.type_etat='DEPART'
+JOIN etat_des_lieux r ON r.id_contrat=c.id_contrat AND r.type_etat='RETOUR'
+WHERE @vide AND c.statut='CLOTURE' AND r.kilometrage-d.kilometrage>c.kilometrage_autorise;
 
--- FACTURE (18)
-INSERT INTO facture (numero_facture, date_emission, statut_paiement, id_contrat)
-SELECT * FROM (
-    SELECT 'FAC-DEMO-1' AS numero_facture, @jour - INTERVAL 1 DAY + INTERVAL 13 HOUR AS date_emission, 'NON_PAYEE' AS statut_paiement, 1 AS id_contrat
-    UNION ALL SELECT 'FAC-DEMO-2', @jour - INTERVAL 2 DAY + INTERVAL 10 HOUR, 'PAYEE', 2
-    UNION ALL SELECT 'FAC-DEMO-3', @jour - INTERVAL 3 DAY + INTERVAL 10 HOUR, 'PAYEE', 3
-    UNION ALL SELECT 'FAC-DEMO-4', @jour - INTERVAL 4 DAY + INTERVAL 10 HOUR, 'PAYEE', 4
-    UNION ALL SELECT 'FAC-DEMO-5', @jour - INTERVAL 5 DAY + INTERVAL 10 HOUR, 'PAYEE', 5
-    UNION ALL SELECT 'FAC-DEMO-6', @jour - INTERVAL 6 DAY + INTERVAL 13 HOUR, 'PAYEE', 6
-    UNION ALL SELECT 'FAC-DEMO-7', @jour - INTERVAL 7 DAY + INTERVAL 10 HOUR, 'PAYEE', 7
-    UNION ALL SELECT 'FAC-DEMO-8', @jour - INTERVAL 8 DAY + INTERVAL 10 HOUR, 'PAYEE', 8
-    UNION ALL SELECT 'FAC-DEMO-9', @jour - INTERVAL 9 DAY + INTERVAL 10 HOUR, 'PAYEE', 9
-    UNION ALL SELECT 'FAC-DEMO-10', @jour - INTERVAL 10 DAY + INTERVAL 10 HOUR, 'PAYEE', 10
-    UNION ALL SELECT 'FAC-DEMO-11', @jour - INTERVAL 11 DAY + INTERVAL 13 HOUR, 'PAYEE', 11
-    UNION ALL SELECT 'FAC-DEMO-12', @jour - INTERVAL 12 DAY + INTERVAL 10 HOUR, 'PAYEE', 12
-    UNION ALL SELECT 'FAC-DEMO-13', @jour - INTERVAL 13 DAY + INTERVAL 10 HOUR, 'PAYEE', 13
-    UNION ALL SELECT 'FAC-DEMO-14', @jour - INTERVAL 14 DAY + INTERVAL 10 HOUR, 'PAYEE', 14
-    UNION ALL SELECT 'FAC-DEMO-15', @jour - INTERVAL 15 DAY + INTERVAL 10 HOUR, 'PAYEE', 15
-    UNION ALL SELECT 'FAC-DEMO-16', @jour - INTERVAL 16 DAY + INTERVAL 13 HOUR, 'PAYEE', 16
-    UNION ALL SELECT 'FAC-DEMO-17', @jour - INTERVAL 1 DAY + INTERVAL 17 HOUR, 'NON_PAYEE', 17
-    UNION ALL SELECT 'FAC-DEMO-18', @jour - INTERVAL 3 DAY + INTERVAL 17 HOUR, 'PAYEE', 18
-) AS exemples WHERE @vide;
+-- FACTURE : les identités et montants sont figés. Dates de paiement fictives.
+INSERT INTO facture (numero_facture,date_emission,statut_paiement,date_paiement,id_contrat,
+  nom_client_facture,vehicule_facture,jours_factures,jours_retard,km_supplementaires,
+  montant_location,montant_retard,montant_km)
+SELECT CONCAT('FAC-DEMO-',c.id_contrat),r.date_heure,
+  CASE WHEN c.id_contrat IN (1,17) THEN 'NON_PAYEE' ELSE 'PAYEE' END,
+  CASE WHEN c.id_contrat IN (1,17) THEN NULL ELSE r.date_heure END,c.id_contrat,
+  CONCAT(cl.prenom,' ',cl.nom,' · ',cl.cin), CONCAT(m.marque,' ',m.nom_modele,' · ',v.immatriculation),
+  CEIL(TIMESTAMPDIFF(SECOND,c.date_debut_prevue,c.date_fin_prevue)/86400),
+  COALESCE(pr.quantite,0),COALESCE(pk.quantite,0),
+  CEIL(TIMESTAMPDIFF(SECOND,c.date_debut_prevue,c.date_fin_prevue)/86400)*c.tarif_journalier_applique,
+  COALESCE(pr.quantite*pr.montant_unitaire,0),COALESCE(pk.quantite*pk.montant_unitaire,0)
+FROM contrat c JOIN client cl USING(id_client) JOIN vehicule v USING(id_vehicule) JOIN modele m USING(id_modele)
+JOIN etat_des_lieux r ON r.id_contrat=c.id_contrat AND r.type_etat='RETOUR'
+LEFT JOIN penalite pr ON pr.id_contrat=c.id_contrat AND pr.type_penalite='RETARD'
+LEFT JOIN penalite pk ON pk.id_contrat=c.id_contrat AND pk.type_penalite='KILOMETRAGE'
+WHERE @vide AND c.statut='CLOTURE';
 
 -- MAINTENANCE (3)
-INSERT INTO maintenance (type_maintenance, date_debut, date_fin_prevue, statut, id_vehicule, description)
+INSERT INTO maintenance (type_maintenance,date_debut,date_fin_prevue,date_debut_reelle,statut,id_vehicule,description)
 SELECT * FROM (
-    SELECT 'Vidange' AS type_maintenance, @jour - INTERVAL 1 DAY + INTERVAL 10 HOUR AS date_debut, @jour + INTERVAL 1 DAY + INTERVAL 12 HOUR AS date_fin_prevue, 'EN_COURS' AS statut, 4 AS id_vehicule, 'Huile et filtre' AS description
-    UNION ALL SELECT 'Réparation', @jour - INTERVAL 1 DAY + INTERVAL 10 HOUR, @jour + INTERVAL 1 DAY + INTERVAL 12 HOUR, 'EN_COURS', 10, 'Remplacement du pare-brise'
-    UNION ALL SELECT 'Visite technique', @jour + INTERVAL 5 DAY + INTERVAL 10 HOUR, @jour + INTERVAL 5 DAY + INTERVAL 14 HOUR, 'PLANIFIEE', 8, 'Contrôle périodique'
+    SELECT 'VIDANGE' AS type_maintenance, @jour - INTERVAL 1 DAY + INTERVAL 10 HOUR AS date_debut,
+      @jour + INTERVAL 1 DAY + INTERVAL 12 HOUR AS date_fin_prevue, @jour - INTERVAL 1 DAY + INTERVAL 10 HOUR AS date_debut_reelle,
+      'EN_COURS' AS statut,4 AS id_vehicule,'Huile et filtre' AS description
+    UNION ALL SELECT 'REPARATION',@jour - INTERVAL 1 DAY + INTERVAL 10 HOUR,@jour + INTERVAL 1 DAY + INTERVAL 12 HOUR,
+      @jour - INTERVAL 1 DAY + INTERVAL 10 HOUR,'EN_COURS',10,'Remplacement du pare-brise'
+    UNION ALL SELECT 'VISITE_TECHNIQUE',@jour + INTERVAL 5 DAY + INTERVAL 10 HOUR,@jour + INTERVAL 5 DAY + INTERVAL 14 HOUR,
+      NULL,'PLANIFIEE',8,'Contrôle périodique'
 ) AS exemples WHERE @vide;
 
 -- Si les triggers sont déjà présents, ils ont créé ces alertes.

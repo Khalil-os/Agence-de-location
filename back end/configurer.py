@@ -17,7 +17,7 @@ def configure():
     ttk.Label(
         panel, text="Motora", font=("Segoe UI", 22, "bold"), foreground="#d02930"
     ).pack(anchor="w")
-    ttk.Label(panel, text="MySQL local   •   agence_location   •   port 3306").pack(
+    ttk.Label(panel, text="MySQL local   •   agence_location_v2   •   port 3306").pack(
         anchor="w", pady=(0, 8)
     )
 
@@ -30,7 +30,7 @@ def configure():
         field.pack(fill="x")
         return field
 
-    user = line("Utilisateur MySQL", "root")
+    user = line("Utilisateur MySQL (compte dédié recommandé)", "motora_app")
     password = line("Mot de passe MySQL actuel", masked=True)
     ttk.Separator(panel).pack(fill="x", pady=15)
     ttk.Label(
