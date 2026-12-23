@@ -51,7 +51,7 @@ FROM motora_factures ORDER BY id_contrat DESC LIMIT 5;
 
 Keep your existing Git clone and its history. Copy only the changed files from this package onto a feature branch after reviewing local edits. Compare with git diff and review new files with git status. Keep .venv, passwords and local configuration off GitHub.
 
-Changed files are README.md, START-HERE.md (new), front end/README.md, front end/data.js, front end/app.js, front end/forms.js, back end/metier.py, tests/test_metier.py, tests/test_frontend.js and documentation/VALIDATION.md.
+Version 2.1 changes README.md, START-HERE.md, front end/data.js, front end/app.js, front end/forms.js, back end/metier.py, tests/test_metier.py, tests/test_frontend.js and documentation/VALIDATION.md. Include the new tests/test_revision.py. No database migration is needed.
 
 Run these in the project root. The second command requires Node.js.
 

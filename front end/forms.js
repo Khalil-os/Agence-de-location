@@ -174,6 +174,15 @@ function edit(k, id, preset = {}) {
     }
     return commit('edit', k, old?.id, v, k)
   })
+  if (k === 'cars' && old) {
+    const locked = runningFor(old.id)
+    f.elements.km.readOnly = locked
+    f.elements.oil.readOnly = true
+    f.elements.visit.readOnly = true
+    f.querySelector('#hint').textContent =
+      (locked ? 'Compteur verrouillé pendant l’opération. ' : '') +
+      'Les échéances sont mises à jour à la clôture de la vidange ou de la visite technique.'
+  }
   if (!['contracts', 'maintenance'].includes(k)) return
   const {
     start,
@@ -263,8 +272,12 @@ function view(k, id) {
   }
   if (x.actualStart) body += details('actualStart', x)
   if (x.actual) body += details(fields.done, x)
-  if (x.status?.startsWith('Planif')) actions += btn('cancel ' + k + ' ' + id, 'Annuler') + btn('start ' +
-    k + ' ' + id, k === 'contracts' ? 'État de départ' : 'Démarrer', 'primary')
+  if (x.status?.startsWith('Planif')) {
+    actions += btn('cancel ' + k + ' ' + id, 'Annuler')
+    if (!expiredPlan(x)) actions += btn('start ' + k + ' ' + id,
+      k === 'contracts' ? 'État de départ' : 'Démarrer', 'primary')
+    else if (!conflictInfo) body += '<p role="alert">Période expirée. Replanifiez ou annulez.</p>'
+  }
   if (x.status === 'En cours') actions += btn('finish ' + k + ' ' + id, k === 'contracts' ?
     'État de retour' : 'Terminer', 'primary')
   show(title, body + '<footer>' + actions + '</footer>')
@@ -273,7 +286,8 @@ function view(k, id) {
 function processStep(k, id, start) {
   const x = get(k, id),
     c = carOf(x)
-  if (start && [...db.contracts, ...db.maintenance].some(y => y.car === x.car && y.status === 'En cours'))
+  if (start && expiredPlan(x)) return show('Période expirée', 'Replanifiez ou annulez cette opération.')
+  if (start && runningFor(x.car))
     return show('Véhicule occupé', 'Terminez d’abord l’opération en cours.')
   if (start && k === 'contracts' && (db.conflicts || []).some(y => y.kind === k && y.id === id))
     return show('Contrat à régulariser', esc((db.conflicts || []).find(y => y.kind === k && y.id === id).reason));

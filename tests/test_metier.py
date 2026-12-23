@@ -13,7 +13,7 @@ def stamp(x): return x.isoformat(timespec="minutes")
 
 def fixture():
     now = datetime.now().replace(second=0, microsecond=0)
-    car = dict(id=1, mid=1, admin="Actif", km=10000, oil=20000,
+    car = dict(id=1, mid=1, admin="Actif", since="2020-01-01", km=10000, oil=20000,
                visit=(now.date()+timedelta(days=90)).isoformat(), plate="TEST-1")
     client = dict(id=1, expires=(now.date()+timedelta(days=120)).isoformat(),
                   first="Ray", last="Test", cin="TEST", phone="0600000000")

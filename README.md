@@ -38,6 +38,15 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON agence_location_v2.* TO 'motora_app'@'lo
 
 Arrêter le serveur et exécuter `python "back end/lancer.py" --configurer` avec ce compte. La configuration est chiffrée par DPAPI dans `%LOCALAPPDATA%\MotoraV2`; le mot de passe du site est haché. Réserver les opérations `--init` et `--demo` au compte d'installation et à un serveur arrêté.
 
+## Correctifs de la version 2.1
+
+- Le compteur est verrouillé dans la fiche véhicule pendant une location ou une maintenance en cours. Utilisez le formulaire de retour ou de fin d’intervention pour saisir le relevé réel.
+- Une location ou une maintenance doit commencer au plus tôt le jour de la mise en circulation. La modification de cette date respecte les opérations enregistrées.
+- Après la fin prévue, une opération encore planifiée ne peut plus démarrer. Elle figure dans **Alertes** après actualisation et ne bloque plus le véhicule. Utilisez **Modifier** pour la replanifier ou **Annuler** pour conserver la trace. Une opération déjà en cours reste bloquante jusqu’au retour ou à la fin réelle.
+- Renseignez les échéances à la création du véhicule. Ensuite, seule la clôture d’une vidange ou d’une visite technique modifie l’échéance correspondante dans l’application.
+- La recherche utilise les valeurs des fiches, y compris les noms et adresses contenant un caractère &.
+- Le schéma MySQL reste inchangé. Les corrections s’appliquent aux nouvelles saisies. Elles ne recalculent aucune facture existante.
+
 ## Parcours métier
 
 - **Parc :** rechercher une période dans Véhicules. Le résultat provient désormais de l'API serveur; les locations ou maintenances qui se chevauchent, les échéances critiques et les véhicules non actifs sont exclus.

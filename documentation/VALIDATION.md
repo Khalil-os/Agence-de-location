@@ -1,11 +1,11 @@
-# Validation de Motora v2
+# Validation de Motora v2.1
 
 ## Vérifications exécutées pendant la révision
 
 | Vérification | Résultat |
 |---|---|
-| `python -m unittest discover -s tests -v` | 28 tests réussis : 24 métier et 4 lecteur de scripts SQL. |
-| `node tests/test_frontend.js` | 16 assertions réussies : disponibilité, chevauchement, retard non résolu, entretien et agrégation monétaire, distinction des réservations et conservation du véhicule choisi. |
+| `python -m unittest discover -s tests -v` | 38 tests réussis dont 34 tests métier et 4 tests du lecteur SQL. |
+| `node tests/test_frontend.js` | 28 assertions réussies couvrant la recherche, les échéances, le compteur et les cas suivants — disponibilité, chevauchement, retard non résolu, entretien et agrégation monétaire, distinction des réservations et conservation du véhicule choisi. |
 | `python -m compileall` | Fichiers Python compilables avec Python 3.12.16 (contrôle de syntaxe, pas d'installation des dépendances). |
 | `node --check` | Les 6 fichiers JS passent le contrôle de syntaxe (Node 24). |
 | Scripts SQL | Trois scripts découpés sans instruction incomplète; 9 tables, 3 vues, 5 triggers détectés. Ne constitue pas une exécution MySQL. |
@@ -16,7 +16,7 @@ Les tests métier simulent le curseur SQL pour les écritures. Ils vérifient no
 
 ## Tests non exécutés
 
-- **Serveur MySQL réel** : aucun processus ou binaire MySQL utilisable, et dépendances Flask/MySQL/Waitress non installées dans l'environnement de validation actuel. Le script `tests/integration_mysql.py` est fourni pour vérifier la création des tables, les vues/triggers, données de démo, unicité des alertes, verrou concurrent, rollback, facture et règlement. Il crée une base temporaire distincte et la supprime après le test. Ne pas prétendre que ces tests sont déjà passés.
+- **Serveur MySQL réel** : aucun processus ou binaire MySQL utilisable, et dépendances Flask/MySQL/Waitress non installées dans l'environnement de validation actuel. Le script `tests/integration_mysql.py` est fourni pour vérifier la création des tables, les vues/triggers, données de démo, unicité des alertes, verrou concurrent, rollback, facture et règlement. Il crée une base temporaire distincte et la supprime après le test. 
 - **Navigateur** : le test `tests/smoke_frontend.py` a été tenté, mais Chromium est absent (l'exécutable attendu par le wrapper n'existe pas). Le parcours navigateur demeure non validé, y compris sur mobile.
 - **Installation Windows** : à effectuer sur un PC Windows disposant de Python, tkinter et MySQL. Les versions de dépendances ont été fixées; leur téléchargement et installation n'ont pas été testés dans cet environnement.
 

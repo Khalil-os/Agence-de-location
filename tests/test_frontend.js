@@ -41,3 +41,27 @@ assert.equal(state(c),'Entretien requis');
 assert.equal(totalMoney([{bill:{total:0.1}},{bill:{total:0.2}}]),0.3);
 `,ctx);
 console.log('PASS : 16 assertions JavaScript (disponibilité, entretien, montants).');
+
+ctx.document = {querySelector: () => ({}), addEventListener: () => {}};
+vm.runInContext(fs.readFileSync(path.join(front,'app.js'),'utf8'),ctx);
+vm.runInContext(`
+Object.assign(c,{km:10,mid:1,plate:'TEST-1',since:day()});
+db.models=[{id:1,brand:'Renault',model:'Clio V'}];
+db.clients=[{id:1,first:'Bob',last:'Martin',email:'bob&alice@example.com'}];
+db.contracts=[{id:1,car:1,client:1,status:'Planifié',start:day(-2,9),finish:day(-1,9)}];
+assert.equal(expiredPlan(db.contracts[0]), true);
+assert.equal(active(db.contracts[0]), false);
+assert.equal(conflict(1,day(-1,10),day(1,9)), true);
+assert.equal(conflict(1,day(-1,10),day(1,9),undefined,false), true);
+c.since=day(-3);
+assert.equal(conflict(1,day(-2,10),day(1,9)), false);
+db.contracts[0].status='En cours';
+assert.equal(active(db.contracts[0]), true);
+assert.equal(runningFor(1), true);
+assert.equal(conflict(1,day(1,10),day(2,9)), true);
+assert.ok(rows('clients','Bob&Alice').includes('bob&amp;alice'));
+assert.equal(rows('contracts','photo'), '');
+assert.ok(rows('contracts','test-1'));
+assert.ok(rows('contracts','Renault Clio V'));
+`,ctx);
+console.log('PASS : 12 assertions supplémentaires (dates, compteur et recherche).');

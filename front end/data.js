@@ -28,7 +28,10 @@ const get = (list, id) => db[list].find(x => x.id === +id)
 const model = c => get('models', c.mid)
 const vehicle = c => model(c).brand + ' ' + model(c).model
 const person = p => p.first + ' ' + p.last
-const active = x => ['En cours', 'Planifié', 'Planifiée'].includes(x.status)
+const expiredPlan = x => x.status.startsWith('Planifi') && x.finish <= now()
+const active = x => x.status === 'En cours' || (x.status.startsWith('Planifi') && !expiredPlan(x))
+const runningFor = id => [...db.contracts, ...db.maintenance].some(
+  x => x.car === id && x.status === 'En cours')
 
 const windowOf = x => [x.departure?.time || x.actualStart || x.start,
   x.arrival?.time || x.actual || x.finish]
@@ -38,10 +41,10 @@ function critical(c, finish = now()) {
 // Préfiltrage ergonomique. Le serveur revérifie toutes les écritures sous verrou.
 function conflict(id, start, finish, skip, rental = true) {
   const c = get('cars', id)
-  if (!c || c.admin !== 'Actif' || finish <= start || (rental && critical(c, finish))) return true
+  if (!c || c.admin !== 'Actif' || finish <= start || start.slice(0, 10) < c.since || (rental && critical(c, finish))) return true
   const current = now()
   return [...db.contracts, ...db.maintenance].some(x => {
-    if (x === skip || x.car !== id || x.status.startsWith('Annul')) return false
+    if (x === skip || x.car !== id || x.status.startsWith('Annul') || expiredPlan(x)) return false
     const [left, right] = windowOf(x)
     if (x.status === 'En cours' && ((right <= current && finish > left) || start <= current && current < finish)) return true
     return start < right && left < finish
