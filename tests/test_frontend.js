@@ -65,3 +65,24 @@ assert.ok(rows('contracts','test-1'));
 assert.ok(rows('contracts','Renault Clio V'));
 `,ctx);
 console.log('PASS : 12 assertions supplémentaires (dates, compteur et recherche).');
+
+vm.runInContext('refresh = async () => {}', ctx);
+vm.runInContext(fs.readFileSync(path.join(front,'forms.js'),'utf8'),ctx);
+vm.runInContext(`
+db.contracts=[]
+c.repair=true
+assert.equal(state(c),'Réparation requise')
+assert.equal(conflict(1,day(1,9),day(2,9)),true)
+assert.equal(conflict(1,day(1,9),day(2,9),undefined,false),false)
+assert.equal(alerts()[0].type,'Réparation')
+const p22={obtained:'2022-03-05',expires:'2030-01-01'}
+assert.ok(licenceError(p22,'2024-03-04','2024-03-07'))
+assert.equal(licenceError(p22,'2024-03-05','2024-03-07'),'')
+assert.ok(licenceError({},'2024-03-05','2024-03-07'))
+assert.ok(field('outside',null,'arrival').includes('Rayure'))
+assert.ok(field('inside',null,'arrival').includes('Siège déchiré'))
+assert.ok(field('outside',null,'departure').includes('<input'))
+assert.ok(field('restored',null,'done').includes('Non'))
+assert.ok(field('obtained',null).includes('type="date"'))
+`,ctx);
+console.log('PASS : 12 assertions de permis et de retour.');

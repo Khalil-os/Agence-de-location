@@ -28,8 +28,8 @@ SELECT * FROM (
 ) AS exemples WHERE @vide;
 
 -- CLIENT (16)
-INSERT INTO client (id_client, prenom, nom, cin, telephone, email, adresse, numero_permis, date_expiration_permis)
-SELECT * FROM (
+INSERT INTO client (id_client, prenom, nom, cin, telephone, email, adresse, numero_permis, date_expiration_permis, date_obtention_permis)
+SELECT exemples.*, @jour - INTERVAL 5 YEAR FROM (
     SELECT 1 AS id_client, 'Yassine' AS prenom, 'El Amrani' AS nom, 'TEST4210' AS cin, '0600000000' AS telephone, 'yassine@example.org' AS email, 'Casablanca' AS adresse, 'DEMO-9080' AS numero_permis, @jour + INTERVAL 500 DAY AS date_expiration_permis
     UNION ALL SELECT 2, 'Salma', 'Bennani', 'TEST4211', '0600000001', 'salma@example.org', 'Rabat', 'DEMO-9081', @jour + INTERVAL 570 DAY
     UNION ALL SELECT 3, 'Mehdi', 'Alaoui', 'TEST4212', '0600000002', 'mehdi@example.org', 'Marrakech', 'DEMO-9082', @jour + INTERVAL 640 DAY

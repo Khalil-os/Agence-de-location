@@ -3,7 +3,7 @@ SET NAMES utf8mb4;
 
 CREATE OR REPLACE VIEW motora_parc AS
 SELECT v.id_vehicule, v.immatriculation, m.marque, m.nom_modele, m.categorie,
-       m.tarif_journalier, v.kilometrage_actuel, v.etat_administratif,
+       m.tarif_journalier, v.kilometrage_actuel, v.etat_administratif, v.reparation_requise,
        v.km_prochaine_vidange - v.kilometrage_actuel AS km_avant_vidange,
        DATEDIFF(v.date_prochaine_visite, CURDATE()) AS jours_avant_visite
 FROM vehicule v JOIN modele m USING (id_modele);

@@ -19,6 +19,8 @@ const labels = {
   last: 'Nom',
   cin: 'CIN',
   license: 'N° de permis',
+  obtained: 'Date d’obtention du permis',
+  restored: 'Véhicule remis en bon état ?',
   expires: 'Expiration du permis',
   phone: 'Téléphone',
   email: 'E-mail',
@@ -45,7 +47,7 @@ const labels = {
 const fields = {
   models: 'brand model category fuel gear seats price',
   cars: 'mid plate color km since admin oil visit',
-  clients: 'first last cin license expires phone email address',
+  clients: 'first last cin license obtained expires phone email address',
   contracts: 'start finish car client price limit extra late',
   maintenance: 'start finish car type description',
   departure: 'time km level outside inside notes',
@@ -65,10 +67,19 @@ const choices = k => k === 'mid' ? db.models.map(m => [m.id, m.brand + ' ' + m.m
     ' · ' + c.plate
   ]) : enums[k]?.map(v => [v, v])
 
-function field(k, v) {
+const returnOptions = {
+  outside: ['Bon état', 'Rayure', 'Bosse', 'Vitre cassée', 'Accident', 'Autre dommage'],
+  inside: ['Bon état', 'Tache', 'Siège déchiré', 'Équipement cassé', 'Autre dommage']
+}
+
+function field(k, v, step) {
+  const options = k === 'restored' ? ['Oui', 'Non'] : step === 'arrival' && returnOptions[k]
+  if (options) return '<label>' + labels[k] + '<select required name="' + k +
+    '"><option value="">Choisir…</option>' + options.map(t => '<option>' + esc(t) + '</option>').join('') +
+    '</select></label>'
   const opts = choices(k),
     decimal = ['price', 'cost', 'extra', 'late'].includes(k)
-  const type = numeric.includes(k) ? 'number' : ['since', 'visit', 'expires'].includes(k) ? 'date' : [
+  const type = numeric.includes(k) ? 'number' : ['since', 'visit', 'obtained', 'expires'].includes(k) ? 'date' : [
     'time', 'actual', 'start', 'finish'
   ].includes(k) ? 'datetime-local' : k === 'email' ? 'email' : 'text'
   const attrs = 'name="' + k + '" ' + (optional.includes(k) ? '' : 'required')
@@ -80,8 +91,8 @@ function field(k, v) {
       k === 'level' ? 'max="100"' : '') : '') + '>') + '</label>'
 }
 
-function form(title, keys, data, submit, action) {
-  show(title, '<form><div class="grid">' + keys.split(' ').map(k => field(k, data[k])).join('') +
+function form(title, keys, data, submit, action, step) {
+  show(title, '<form><div class="grid">' + keys.split(' ').map(k => field(k, data[k], step)).join('') +
     '</div><p id="hint"></p><div role="alert"></div><footer>' + btn('close', 'Annuler') +
     '<button class="primary">' + submit + '</button></footer></form>')
   const f = modal.querySelector('form')
@@ -158,6 +169,10 @@ function edit(k, id, preset = {}) {
     for (let prop of ['cin', 'license', 'plate'])
       if (v[prop] && db[k].some(x => x !== old && x[prop].toUpperCase() === v[prop].toUpperCase()))
         return labels[prop] + ' déjà utilisé.'
+    if (k === 'clients') {
+      if (v.obtained > day()) return 'La date d’obtention ne peut pas être future.'
+      if (v.obtained >= v.expires) return 'Le permis doit expirer après son obtention.'
+    }
     if (k === 'cars' && old) {
       if (v.km < old.km) return 'Le kilométrage ne peut pas diminuer.'
       if ((v.admin !== 'Actif' || v.mid !== old.mid) && [...db.contracts, ...db.maintenance].some(x =>
@@ -169,8 +184,10 @@ function edit(k, id, preset = {}) {
       if (v.finish <= now()) return 'La période est déjà terminée.'
       if (get('cars', v.car).admin !== 'Actif' || conflict(v.car, v.start, v.finish, old, k === 'contracts'))
       return 'Véhicule indisponible sur cette période.'
-      if (k === 'contracts' && get('clients', v.client).expires < v.finish.slice(0, 10))
-      return 'Permis expiré avant la fin du contrat.'
+      if (k === 'contracts') {
+        const issue = licenceError(get('clients', v.client), v.start, v.finish)
+        if (issue) return issue
+      }
     }
     return commit('edit', k, old?.id, v, k)
   })
@@ -209,7 +226,10 @@ function edit(k, id, preset = {}) {
       'Indisponible. Modifiez la période ou sélectionnez un véhicule libre.' : price ? days(start.value,
         finish.value) + ' jour(s) · ' + money(days(start.value, finish.value) * price.value) +
       ' hors pénalités' : ''
-    f.querySelector('button.primary').disabled = !valid || !car.value
+    const issue = valid && k === 'contracts' && licenceError(
+      get('clients', f.elements.client.value), start.value, finish.value)
+    if (issue) $('#hint').textContent = issue
+    f.querySelector('button.primary').disabled = !valid || !car.value || !!issue
   }
   f.oninput = update;
   update()
@@ -261,7 +281,12 @@ function view(k, id) {
   }
   if (!x.status || x.status.startsWith('Planif')) actions += btn('edit ' + k + ' ' + id, 'Modifier')
   if (!x.status) actions += btn('delete ' + k + ' ' + id, 'Supprimer', 'danger')
-  if (k === 'cars' && x.admin === 'Actif') actions += btn('book ' + id, 'Créer un contrat', 'primary')
+  if (k === 'cars' && x.repair) {
+    body += '<p role="alert">Location bloquée jusqu’à la remise en bon état.</p>'
+    const repair = db.maintenance.find(m => m.car === id && m.type === 'Réparation' && active(m))
+    if (repair) actions += btn('view maintenance ' + repair.id, 'Voir la réparation', 'primary')
+    else if (x.admin === 'Actif') actions += btn('service ' + id + ' Réparation', 'Planifier la réparation', 'primary')
+  } else if (k === 'cars' && x.admin === 'Actif') actions += btn('book ' + id, 'Créer un contrat', 'primary')
   if (k === 'clients') actions += btn('rent ' + id, 'Créer un contrat', 'primary')
   if (k === 'contracts') {
     actions += btn('print', 'Imprimer')
@@ -298,8 +323,8 @@ function processStep(k, id, start) {
   }
   const step = k === 'maintenance' ? 'done' : start ? 'departure' : 'arrival'
   const more = step === 'done' ? (x.type.toLowerCase() === 'vidange' ? ' oil' : x.type.toLowerCase() ===
-    'visite technique' ? ' visit' : '') : ''
-  form({
+    'visite technique' ? ' visit' : x.type === 'Réparation' && c.repair ? ' restored' : '') : ''
+  const inspectionForm = form({
     departure: 'État des lieux de départ',
     arrival: 'État des lieux de retour',
     done: 'Fin de maintenance'
@@ -320,7 +345,17 @@ function processStep(k, id, start) {
     } else if (start && (v.time < x.start || v.time >= x.finish)) return 'Le départ doit se situer dans la période prévue.'
     else if (!start && v.time < x.departure.time) return 'Retour antérieur au départ.'
     return commit(start ? 'start' : 'finish', k, id, v, step === 'arrival' ? 'invoices' : k)
-  })
+  }, step)
+  if (step === 'arrival') {
+    const hint = inspectionForm.querySelector('#hint')
+    inspectionForm.onchange = () => {
+      const values = ['inside', 'outside'].map(key => inspectionForm.elements[key].value)
+      hint.textContent = values.some(t => t && t !== 'Bon état')
+        ? 'Véhicule immobilisé après facturation. Planifiez une réparation depuis les alertes.'
+        : 'Vérifiez l’intérieur et l’extérieur avant de clôturer.'
+    }
+    inspectionForm.onchange()
+  }
 }
 document.addEventListener('click', async e => {
   const a = e.target.closest('[data-do]')?.dataset.do

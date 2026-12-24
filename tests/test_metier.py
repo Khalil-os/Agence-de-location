@@ -15,7 +15,7 @@ def fixture():
     now = datetime.now().replace(second=0, microsecond=0)
     car = dict(id=1, mid=1, admin="Actif", since="2020-01-01", km=10000, oil=20000,
                visit=(now.date()+timedelta(days=90)).isoformat(), plate="TEST-1")
-    client = dict(id=1, expires=(now.date()+timedelta(days=120)).isoformat(),
+    client = dict(id=1, obtained="2015-01-01", expires=(now.date()+timedelta(days=120)).isoformat(),
                   first="Ray", last="Test", cin="TEST", phone="0600000000")
     model = dict(id=1, brand="Renault", model="Clio")
     state = dict(cars=[car], clients=[client], models=[model], contracts=[], maintenance=[])
@@ -145,7 +145,7 @@ class Rules(unittest.TestCase):
         self.state["contracts"]=[x,contract(self.now,"Planifié",-1,48,2)]
         cur=Cursor()
         m.change(cur,self.state,{"action":"finish","kind":"contracts","id":1,"data":
-            {"time":stamp(self.now),"km":10550,"level":80,"outside":"OK","inside":"OK","notes":""}})
+            {"time":stamp(self.now),"km":10550,"level":80,"outside":"Bon état","inside":"Bon état","notes":""}})
         self.assertEqual(len(cur.calls),6)
         self.assertIn("INSERT INTO etat_des_lieux",cur.calls[0][0])
         self.assertIn("INSERT INTO facture",cur.calls[3][0])

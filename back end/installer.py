@@ -37,6 +37,14 @@ def install(demo=False):
         cur.execute("SHOW COLUMNS FROM facture LIKE 'date_paiement'")
         if not cur.fetchone():
             raise RuntimeError("Version de schéma incompatible; ne pas écraser la base.")
+        # Mise à niveau v2.1. Une date inconnue doit être saisie par l’agence.
+        cur.execute("SHOW COLUMNS FROM client WHERE Field='date_obtention_permis'")
+        if not cur.fetchall():
+            cur.execute("ALTER TABLE client ADD COLUMN date_obtention_permis DATE NULL AFTER numero_permis")
+        cur.execute("SHOW COLUMNS FROM vehicule WHERE Field='reparation_requise'")
+        if not cur.fetchall():
+            cur.execute("ALTER TABLE vehicule ADD COLUMN reparation_requise TINYINT NOT NULL "
+                        "DEFAULT 0 CHECK (reparation_requise IN (0,1)) AFTER date_prochaine_visite")
         # Exécuter uniquement en mode installation, serveur arrêté.
         execute_file(cur, BASE / "03_vues_alertes.sql")
         cur.execute("SHOW TRIGGERS")
@@ -63,6 +71,10 @@ def verify(cn):
     """Contrôle des objets sans écriture, utilisable avec le compte applicatif."""
     with cn.cursor() as cur:
         cur.execute("SELECT id_facture,date_paiement,montant_location FROM facture LIMIT 0")
+        cur.fetchall()
+        cur.execute("SELECT date_obtention_permis FROM client LIMIT 0")
+        cur.fetchall()
+        cur.execute("SELECT reparation_requise FROM vehicule LIMIT 0")
         cur.fetchall()
         cur.execute("SELECT date_debut_reelle FROM maintenance LIMIT 0")
         cur.fetchall()

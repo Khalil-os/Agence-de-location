@@ -1,8 +1,23 @@
-# Motora v2 — Agence de location de véhicules
+# Motora v2.2 — Agence de location de véhicules
 
-**Projet n°2 — Systèmes d'information (Merise) et bases de données.** Version révisée de l'application originale. Interface, identité visuelle, Flask/Waitress, JavaScript et MySQL conservés. 9 entités métier, 85 colonnes physiques dont une générée, 3 vues et 5 déclencheurs.
+**Projet n°2 — Systèmes d'information (Merise) et bases de données.** Version révisée de l'application originale. Interface, identité visuelle, Flask/Waitress, JavaScript et MySQL conservés. 9 entités métier, 87 colonnes physiques dont une générée, 3 vues et 5 déclencheurs.
 
 [Start here — setup, first rental and code walkthrough](START-HERE.md)
+
+## Passage de la version 2.1 à la version 2.2
+
+1. Arrêter le serveur Motora et sauvegarder la base MySQL. Extraire le ZIP dans un nouveau dossier.
+2. Utiliser le compte MySQL d’installation avec les droits ALTER, CREATE, TRIGGER et de gestion des vues. Au besoin, lancer `python "back end/lancer.py" --configurer` pour changer de compte.
+3. Ouvrir **Mise-a-jour-Motora.cmd** une fois. Le lanceur ajoute les colonnes manquantes, actualise les vues et les déclencheurs, puis démarre le serveur sans charger de données de démonstration. Pour les prochains démarrages, utiliser **Lancer Motora.cmd**.
+4. Dans **Clients → Modifier**, compléter la date réelle d’obtention du permis des anciens clients. Les anciennes fiches sans date restent consultables. Les retours restent possibles. Vérifier les anciens dommages manuellement, car les anciens commentaires libres ne sont pas reclassés automatiquement.
+
+## Location et remise en état
+
+Le client peut louer dès le deuxième anniversaire de son permis au début prévu, avec une validité couvrant la fin prévue. Par exemple, un permis obtenu le 24/12/2024 permet de louer à partir du 24/12/2026. Pour le 29 février, le seuil retenu est le 28 février deux ans après.
+
+Au retour, sélectionner les deux états. Deux mentions **Bon état** permettent la remise à disposition sous réserve des autres contrôles. Tout autre choix clôture et facture normalement le contrat mais immobilise la voiture. Préciser les dommages dans **Observations**.
+
+Dans **Alertes**, ouvrir **Réparation** puis planifier, démarrer et terminer l’intervention. Répondre **Oui** à la question « Véhicule remis en bon état ? » uniquement après contrôle. **Non** conserve le blocage. Une vidange ou une annulation ne lève pas le blocage. Si une réservation existante gêne la réparation, la réaffecter ou la replanifier.
 
 ## Démarrage sous Windows
 

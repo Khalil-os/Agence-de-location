@@ -29,7 +29,7 @@ class Revision(unittest.TestCase):
         with self.assertRaises(m.Invalid):
             self.edit_car(km=11000)
         m.inspect_car(self.cur, self.state, x, self.car, False,
-                      dict(time=stamp(self.now), km=10100, level=80, outside="OK", inside="OK"))
+                      dict(time=stamp(self.now), km=10100, level=80, outside="Bon état", inside="Bon état"))
         self.assertFalse(any("INSERT INTO penalite" in q for q, _ in self.cur.calls))
         self.assertTrue(any("INSERT INTO facture" in q for q, _ in self.cur.calls))
 
@@ -70,7 +70,7 @@ class Revision(unittest.TestCase):
         self.state["contracts"] = [x]
         with self.assertRaisesRegex(m.Invalid, "expirée"):
             m.inspect_car(self.cur, self.state, x, self.car, True,
-                          dict(time=x["start"], km=10000, level=80, outside="OK", inside="OK"))
+                          dict(time=x["start"], km=10000, level=80, outside="Bon état", inside="Bon état"))
         self.assertFalse(self.cur.calls)
 
     def test_expired_alert_and_release(self):

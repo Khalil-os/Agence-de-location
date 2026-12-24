@@ -19,7 +19,7 @@ def stamp(h): return (now+timedelta(hours=h)).isoformat(timespec="minutes")
 state={
     "models":[dict(id=1,brand="Renault",model="Clio V",category="Citadine",fuel="Essence",gear="Manuelle",seats=5,price=200)],
     "cars":[dict(id=1,mid=1,plate="TEST-1",km=10550,oil=20000,visit=(now.date()+timedelta(days=90)).isoformat(),since="2024-01-01",color="Blanc",admin="Actif")],
-    "clients":[dict(id=1,first="Rayane",last="Test",cin="DEMO-1",phone="0600000000",email=None,address=None,license="TEST",expires=(now.date()+timedelta(days=90)).isoformat())],
+    "clients":[dict(id=1,first="Rayane",last="Test",cin="DEMO-1",phone="0600000000",email=None,address=None,license="TEST",obtained="2018-05-01",expires=(now.date()+timedelta(days=90)).isoformat())],
     "contracts":[dict(id=1,car=1,client=1,created=stamp(-55),start=stamp(-51),finish=stamp(-3),status="Clôturé",price=200,limit=500,extra=2,late=100,
         number="FAC-DEMO-1",issued=stamp(0),paid=True,paidAt=stamp(0),billedClient="Identité figée · DEMO-1",billedCar="Véhicule figé · TEST-1",
         bill=dict(duration=2,delay=1,excess=50,baseCost=400,delayCost=100,extraCost=100,total=600))],

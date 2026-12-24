@@ -35,8 +35,18 @@ const runningFor = id => [...db.contracts, ...db.maintenance].some(
 
 const windowOf = x => [x.departure?.time || x.actualStart || x.start,
   x.arrival?.time || x.actual || x.finish]
+function licenceError(p, start, finish) {
+  if (!p?.obtained) return 'Complétez la date d’obtention du permis dans la fiche client.'
+  const year = Number(p.obtained.slice(0, 4)) + 2
+  const suffix = p.obtained.slice(4)
+  const eligible = String(year) + (suffix === '-02-29' ? '-02-28' : suffix)
+  if (start.slice(0, 10) < eligible)
+    return 'Deux ans de permis requis. Location possible dès le ' + eligible.split('-').reverse().join('/') + '.'
+  return p.expires < finish.slice(0, 10) ? 'Permis expiré avant la fin du contrat.' : ''
+}
+
 function critical(c, finish = now()) {
-  return c.km >= c.oil || (c.visit && c.visit < (finish > now() ? finish : now()).slice(0, 10))
+  return c.repair || c.km >= c.oil || (c.visit && c.visit < (finish > now() ? finish : now()).slice(0, 10))
 }
 // Préfiltrage ergonomique. Le serveur revérifie toutes les écritures sous verrou.
 function conflict(id, start, finish, skip, rental = true) {
@@ -59,6 +69,7 @@ function state(c) {
     x.start <= current && current < x.finish
   if (db.contracts.some(running)) return 'En location'
   if (db.maintenance.some(running)) return 'Maintenance'
+  if (c.repair) return 'Réparation requise'
   if (db.contracts.some(planned)) return 'Réservé'
   if (db.maintenance.some(planned)) return 'Maintenance prévue'
   return critical(c) ? 'Entretien requis' : 'Disponible'
@@ -71,7 +82,10 @@ function vehicleIndex(options, preferred) {
 }
 
 function alerts() {
-  return db.alerts.map(a => {
+  const repairs = db.cars.filter(c => c.repair).map(c => ({
+    c, type: 'Réparation', info: 'Véhicule immobilisé'
+  }))
+  return repairs.concat(db.alerts.map(a => {
     const c = get('cars', a.car),
       oil = a.type === 'VIDANGE'
     return {
@@ -80,7 +94,7 @@ function alerts() {
       info: oil ? (c.oil <= c.km ? 'Échéance atteinte' : 'Dans ' + (c.oil - c.km) + ' km') : c.visit ||
         'À vérifier'
     }
-  })
+  }))
 }
 const bill = x => x.bill
 

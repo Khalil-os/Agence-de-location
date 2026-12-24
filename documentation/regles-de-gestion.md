@@ -36,6 +36,10 @@ Projet n°2 : agence de location de véhicules (Merise & bases de données).
 - **RG25** — Types de maintenance codifiés (VIDANGE, VISITE_TECHNIQUE, REPARATION, PNEUMATIQUES, AUTRE). Une clôture de vidange ou visite exige une nouvelle échéance postérieure.
 - **RG26** — Les recherches et changements sont contrôlés côté serveur; le verrou MySQL nommé sérialise les écritures applicatives, le jeton de version écarte les formulaires périmés. Les contrôles SQL locaux complètent ces règles; les écritures externes directes ne sont pas prises en charge.
 
+- **RG27** — Deux ans de permis révolus à la date de début prévue, vérifiés à la réservation et au départ. Le 29 février donne le 28 février deux ans après. La date est obligatoire pour un nouveau client. Les données manquantes après migration bloquent toute nouvelle location.
+- **RG28** — Le retour exige deux choix explicites. Tout choix autre que « Bon état » immobilise le véhicule sans bloquer la facturation. Une alerte de réparation est calculée à partir de reparation_requise.
+- **RG29** — Seule une réparation terminée avec confirmation positive de remise en état lève cette immobilisation. Les autres conditions de disponibilité restent applicables.
+
 ## Hypothèses et périmètre
 
 Une agence, compte opérateur local unique, devise MAD, dates/heures locales cohérentes entre poste, navigateur et serveur MySQL. Les seuils, le mode de facturation, le blocage d'entretien et la conservation des historiques sont des choix de conception proposés pour ce projet; à valider par l'enseignant. Pas d'extension multiagence, d'encaissement bancaire ni de gestion comptable réglementaire.

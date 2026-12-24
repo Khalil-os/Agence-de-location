@@ -129,7 +129,7 @@ const personOf = x => esc(person(get('clients', x.client)))
 const carOf = x => get('cars', x.car)
 const badge = t => '<span class="tag ' + tone(t) + '">' + esc(t) + '</span>'
 const tone = t => ['Disponible', 'Disponible sur la période', 'Payée', 'Terminée'].includes(t) ? 'green' : ['En cours', 'En location']
-  .includes(t) ? 'blue' : t.startsWith('Planifi') ? 'purple' : ['Maintenance', 'Non payée', 'Entretien requis'].includes(t) ?
+  .includes(t) ? 'blue' : t.startsWith('Planifi') ? 'purple' : ['Maintenance', 'Non payée', 'Entretien requis', 'Réparation requise'].includes(t) ?
   'orange' : 'gray'
 const empty = '<p class="empty">Aucun résultat</p>'
 const invoices = () => db.contracts.filter(x => x.number)
@@ -238,7 +238,7 @@ function settings() {
 function toolbar() {
   if (page === 'alerts') return ''
   let options = {
-    cars: ['Disponible', 'Réservé', 'En location', 'Maintenance prévue', 'Maintenance', 'Entretien requis', 'Suspendu', 'Retiré'],
+    cars: ['Disponible', 'Réservé', 'En location', 'Maintenance prévue', 'Maintenance', 'Entretien requis', 'Réparation requise', 'Suspendu', 'Retiré'],
     contracts: ['Planifié', 'En cours', 'Clôturé', 'Annulé'],
     maintenance: ['Planifiée', 'En cours', 'Terminée', 'Annulée'],
     invoices: ['Payée', 'Non payée']

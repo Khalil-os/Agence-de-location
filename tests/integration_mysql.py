@@ -86,7 +86,7 @@ def main():
             obs=dict(time=stamp(now),km=car["km"],level=90,outside="Bon état",inside="Propre",notes="")
             change(cur,st,dict(kind="contracts",action="start",id=cid,data=obs));cn.commit()
             # Clôture suivie d'un rollback volontaire, puis réessai.
-            returned=dict(obs,km=car["km"]+550)
+            returned=dict(obs,km=car["km"]+550,inside="Bon état")
             change(cur,snapshot(cur,lock=True),dict(kind="contracts",action="finish",id=cid,data=returned));cn.rollback()
             post=next(x for x in snapshot(cur)["contracts"] if x["id"]==cid)
             check(post["status"]=="En cours" and "number" not in post and "arrival" not in post,"Rollback incomplet")

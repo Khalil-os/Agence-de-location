@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS client (
     email VARCHAR(150),
     adresse VARCHAR(255),
     numero_permis VARCHAR(30) NOT NULL UNIQUE,
+    date_obtention_permis DATE NULL,
     date_expiration_permis DATE NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
@@ -36,6 +37,7 @@ CREATE TABLE IF NOT EXISTS vehicule (
     etat_administratif ENUM('ACTIF', 'SUSPENDU', 'RETIRE') NOT NULL DEFAULT 'ACTIF',
     km_prochaine_vidange INT NOT NULL CHECK (km_prochaine_vidange >= 0),
     date_prochaine_visite DATE,
+    reparation_requise TINYINT NOT NULL DEFAULT 0 CHECK (reparation_requise IN (0,1)),
     id_modele INT NOT NULL,
     FOREIGN KEY (id_modele)
         REFERENCES modele(id_modele)

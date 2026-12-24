@@ -1,4 +1,4 @@
-# Dictionnaire des données — Motora v2
+# Dictionnaire des données — Motora v2.2
 
 Types physiques MySQL, signification métier et contraintes de colonnes. Les références portent la notation FK; les identifiants, PK. Les valeurs historiques de FACTURE sont des instantanés intentionnels. Le total est calculé par la vue, et la disponibilité ne constitue pas un attribut stocké.
 
@@ -28,6 +28,7 @@ Types physiques MySQL, signification métier et contraintes de colonnes. Les ré
 | `email` | Adresse électronique | `VARCHAR(150)` | Facultatif |
 | `adresse` | Adresse du client | `VARCHAR(255)` | Facultatif |
 | `numero_permis` | Identifiant du permis (sensible) | `VARCHAR(30)` | NOT NULL UNIQUE |
+| `date_obtention_permis` | Obtention du permis, obligatoire pour louer | `DATE` | NULL |
 | `date_expiration_permis` | Dernier jour de validité | `DATE` | NOT NULL |
 
 
@@ -43,6 +44,7 @@ Types physiques MySQL, signification métier et contraintes de colonnes. Les ré
 | `etat_administratif` | Activation, suspension ou retrait | `ENUM('ACTIF', 'SUSPENDU', 'RETIRE')` | NOT NULL DEFAULT 'ACTIF' |
 | `km_prochaine_vidange` | Seuil kilométrique de vidange, km | `INT` | NOT NULL CHECK (km_prochaine_vidange >= 0) |
 | `date_prochaine_visite` | Échéance de la visite technique | `DATE` | Facultatif |
+| `reparation_requise` | 1 si remise en état requise avant location | `TINYINT` | NOT NULL DEFAULT 0 CHECK (reparation_requise IN (0,1)) |
 | `id_modele` | Identifiant du modèle (ou référence au modèle) | `INT` | FK · NOT NULL |
 
 - FK `id_modele` → `modele.id_modele`, ON DELETE RESTRICT / ON UPDATE RESTRICT.

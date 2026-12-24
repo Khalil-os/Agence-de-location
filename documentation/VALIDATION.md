@@ -1,15 +1,15 @@
-# Validation de Motora v2.1
+# Validation de Motora v2.2
 
 ## Vérifications exécutées pendant la révision
 
 | Vérification | Résultat |
 |---|---|
-| `python -m unittest discover -s tests -v` | 38 tests réussis dont 34 tests métier et 4 tests du lecteur SQL. |
-| `node tests/test_frontend.js` | 28 assertions réussies couvrant la recherche, les échéances, le compteur et les cas suivants — disponibilité, chevauchement, retard non résolu, entretien et agrégation monétaire, distinction des réservations et conservation du véhicule choisi. |
+| `python -m unittest discover -s tests -v` | 47 tests réussis dont 43 tests métier et 4 tests du lecteur SQL. |
+| `node tests/test_frontend.js` | 40 assertions réussies couvrant le permis, le retour, la recherche, les échéances, le compteur et les cas suivants — disponibilité, chevauchement, retard non résolu, entretien et agrégation monétaire, distinction des réservations et conservation du véhicule choisi. |
 | `python -m compileall` | Fichiers Python compilables avec Python 3.12.16 (contrôle de syntaxe, pas d'installation des dépendances). |
 | `node --check` | Les 6 fichiers JS passent le contrôle de syntaxe (Node 24). |
 | Scripts SQL | Trois scripts découpés sans instruction incomplète; 9 tables, 3 vues, 5 triggers détectés. Ne constitue pas une exécution MySQL. |
-| Documentation | 9 entités, 85 colonnes physiques; dictionnaire et diagrammes régénérés; MCD et MPD inspectés visuellement. |
+| Documentation | 9 entités, 87 colonnes physiques; dictionnaire et diagrammes régénérés; présence des nouveaux champs vérifiée dans les trois modèles. |
 | Ressources | Les fichiers locaux référencés par les pages HTML et CSS existent. |
 
 Les tests métier simulent le curseur SQL pour les écritures. Ils vérifient notamment le total 600 MAD, les retards, une réservation contiguë, le chevauchement interdit, une fin de maintenance, la protection du permis, la date de règlement et la conservation d'une annulation.

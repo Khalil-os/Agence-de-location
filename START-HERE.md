@@ -2,6 +2,8 @@
 
 The interface is in French. This guide uses the exact menu labels so you can follow along on screen. Use fictitious data on a local Windows PC. Each teammate has a separate database. Pushing code to GitHub does not sync records.
 
+**Upgrading from 2.1** — Stop Motora, back up MySQL, extract this package and run `Mise-a-jour-Motora.cmd` once with the MySQL installation account. Fill in the original licence issue dates for existing clients before renting. The two-year minimum applies on the scheduled start date. See README.md for full instructions.
+
 ## 1. Start the application
 
 1. Extract the entire ZIP to a fresh folder. Install Python 3.12 or 3.13 with tkinter and start MySQL Server 8.4 on port 3306. Workbench alone is a database client. In PowerShell, check Python with `python --version` and tkinter with `python -m tkinter`.
@@ -14,7 +16,7 @@ The interface is in French. This guide uses the exact menu labels so you can fol
 1. **Modèles** contains the catalog. A Renault Clio model can have several physical cars. **Véhicules** holds the plate, mileage and maintenance dates for each individual car. If starting empty, add a model, an active car with its next oil change well ahead and its technical inspection valid, then a client under **Clients** with a valid licence. Use unique dummy identifiers.
 2. In **Véhicules**, search from the current minute to exactly the same time two days later. Pick an available car and click **Créer un contrat**. Check the plate and select a client whose licence covers both days. Enter 200 MAD/day, 500 km included, 2 MAD per extra km and 100 MAD per late day. Save. If the car becomes unavailable, select another explicitly or change the dates.
 3. In **Contrats**, open the planned contract. Choose **État de départ**, keep the current odometer reading, record fuel and describe the interior and exterior. Save. The departure must fall within the booking and cannot be in the future. The status becomes **En cours**.
-4. Open **État de retour**. For this practice run, return immediately with 550 km added to the departure reading. Complete the remaining inspection fields. The return closes the contract, updates mileage and issues a bill.
+4. Open **État de retour**. For this practice run, return immediately with 550 km added to the departure reading. Select **Bon état** for both inspection fields in this exercise. Any damage blocks further rentals until a repair is completed and confirmed. The return closes the contract, updates mileage and issues a bill.
 5. In **Factures** expect **500 MAD**. The booked 48 hours cost 2 × 200 = 400 MAD. The extra 50 km cost 50 × 2 = 100 MAD. Early return does not reduce the booked duration. Three hours late would add one started late day, bringing the total to 600 MAD.
 6. Click **Marquer payée** and reload. Check that the payment date remains visible. This records a payment locally without charging a bank account.
 
@@ -51,7 +53,7 @@ FROM motora_factures ORDER BY id_contrat DESC LIMIT 5;
 
 Keep your existing Git clone and its history. Copy only the changed files from this package onto a feature branch after reviewing local edits. Compare with git diff and review new files with git status. Keep .venv, passwords and local configuration off GitHub.
 
-Version 2.1 changes README.md, START-HERE.md, front end/data.js, front end/app.js, front end/forms.js, back end/metier.py, tests/test_metier.py, tests/test_frontend.js and documentation/VALIDATION.md. Include the new tests/test_revision.py. No database migration is needed.
+Version 2.2 includes database changes. Use the whole package, including the database scripts and installer.
 
 Run these in the project root. The second command requires Node.js.
 
