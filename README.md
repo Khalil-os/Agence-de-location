@@ -56,6 +56,14 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON agence_location_v2.* TO 'motora_app'@'lo
 
 Arrêter le serveur et exécuter `python "back end/lancer.py" --configurer` avec ce compte. La configuration est chiffrée par DPAPI dans `%LOCALAPPDATA%\MotoraV2`; le mot de passe du site est haché. Réserver les opérations `--init` et `--demo` au compte d'installation et à un serveur arrêté.
 
+## Correctif du planning (base v2.3)
+
+Un clic sur une journée propose un créneau du véhicule sélectionné (9 h–18 h, ou le plus grand créneau libre dans cette plage si elle est partiellement occupée). Pour aujourd'hui, l'heure de début est ajustée à l'heure courante si nécessaire ; après 18 h, la fin proposée est 23 h 59. La location de quelques heures le même jour est facturée un jour. Le véhicule sélectionné n'est pas remplacé automatiquement. Les refus (période terminée, chevauchement, permis, révision, réparation, mise en circulation) affichent une explication. Les règles de la version 2.3 restent en vigueur.
+
+Les jours antérieurs à aujourd'hui sont grisés et désactivés dans le planning. La création et la modification d'une réservation dont le jour de début est antérieur au jour courant sont refusées dans le formulaire, par le serveur et par les déclencheurs MySQL. Aujourd'hui reste autorisé si la fin est future et les autres règles sont respectées, y compris pour une location de quelques heures. Les anciens contrats restent accessibles pour consultation et pour les transitions métier autorisées (départ, retour, annulation). La maintenance n'est pas concernée par cette nouvelle règle.
+
+Pour appliquer ce correctif cumulatif à v2.3, arrêter Motora, sauvegarder la base, remplacer les fichiers et exécuter **Mise-a-jour-Motora.cmd** une fois avec le compte MySQL d'installation, afin de mettre à jour les déclencheurs sans supprimer les données existantes. Rafraîchir ensuite la page (Ctrl+F5). Tests : `node tests/test_frontend.js` et `node tests/test_planning_form.js`.
+
 ## Parcours métier
 
 - **Parc :** rechercher une période dans Véhicules. Le résultat provient désormais de l'API serveur; les locations ou maintenances qui se chevauchent, les échéances critiques et les véhicules non actifs sont exclus.

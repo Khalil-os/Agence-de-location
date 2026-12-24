@@ -42,6 +42,44 @@ class Rules(unittest.TestCase):
         self.slot(0,2)
         self.slot(4,6)
 
+    def test_same_day_booking_and_invoice(self):
+        start=(self.now+timedelta(days=2)).replace(hour=9,minute=0)
+        finish=start.replace(hour=18)
+        data=dict(car=1,client=1,start=stamp(start),finish=stamp(finish),
+                  price=450,limit=500,extra=2,late=150)
+        cur=Cursor()
+        self.assertEqual(m.edit(cur,self.state,"contracts",None,data),99)
+        self.assertIn("INSERT INTO contrat",cur.calls[0][0])
+        data["departure"]={"km":self.car["km"],"time":stamp(start)}
+        invoice=m.invoice_values(self.state,data,self.car,finish,self.car["km"])
+        self.assertEqual(invoice["jours_factures"],1)
+        self.assertEqual(invoice["montant_location"],Decimal("450"))
+
+    def test_finished_period_still_rejected(self):
+        x=contract(self.now,start=-24,finish=-1)
+        with self.assertRaisesRegex(m.Invalid,"déjà terminée"):
+            m.edit(Cursor(),self.state,"contracts",None,x)
+
+    def test_backdated_booking_with_future_return_rejected(self):
+        start=(self.now-timedelta(days=1)).replace(hour=9,minute=0)
+        finish=(self.now+timedelta(days=1)).replace(hour=18,minute=0)
+        data=dict(car=1,client=1,start=stamp(start),finish=stamp(finish),
+                  price=450,limit=500,extra=2,late=150)
+        cur=Cursor()
+        with self.assertRaisesRegex(m.Invalid,"antérieur à aujourd"):
+            m.edit(cur,self.state,"contracts",None,data)
+        with self.assertRaisesRegex(m.Invalid,"antérieur à aujourd"):
+            m.edit(cur,self.state,"contracts",dict(data,id=1,status="Planifié"),data)
+        self.assertEqual(cur.calls,[])
+
+    def test_booking_today_with_future_return_allowed(self):
+        # Le critère demandé est la date calendaire, pas l'heure.
+        start=self.now.replace(hour=0,minute=0)
+        finish=(self.now+timedelta(days=1)).replace(hour=10,minute=0)
+        data=dict(car=1,client=1,start=stamp(start),finish=stamp(finish),
+                  price=450,limit=500,extra=2,late=150)
+        self.assertEqual(m.edit(Cursor(),self.state,"contracts",None,data),99)
+
     def test_overlapping_contract(self):
         self.state["contracts"]=[contract(self.now,start=2,finish=4)]
         with self.assertRaises(m.Invalid): self.slot(3,5)
@@ -136,6 +174,7 @@ class Rules(unittest.TestCase):
 
     def test_new_contract_and_departure_require_permit(self):
         x=contract(self.now,start=-1,finish=48)
+        x["start"]=max(x["start"],self.now.date().isoformat()+"T00:00")
         self.client["obtained"]=self.now.date().isoformat()
         cur=Cursor()
         with self.assertRaisesRegex(m.Invalid,"2 ans"):

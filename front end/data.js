@@ -28,27 +28,81 @@ const get = (list, id) => db[list].find(x => x.id === +id)
 const model = c => get('models', c.mid)
 const vehicle = c => model(c).brand + ' ' + model(c).model
 const person = p => p.first + ' ' + p.last
-const expiredPlan = x => x.status.startsWith('Planifi') && x.finish <= now()
+const expiredPlan = (x, current = now()) => x.status.startsWith('Planifi') && x.finish <= current
 const active = x => x.status === 'En cours' || (x.status.startsWith('Planifi') && !expiredPlan(x))
 const runningFor = id => [...db.contracts, ...db.maintenance].some(
   x => x.car === id && x.status === 'En cours')
 
 const windowOf = x => [x.departure?.time || x.actualStart || x.start,
   x.arrival?.time || x.actual || x.finish]
-function critical(c, finish = now()) {
-  return c.repair || c.km >= c.oil || (c.visit && c.visit < (finish > now() ? finish : now()).slice(0, 10))
+function critical(c, finish = now(), current = now()) {
+  return c.repair || c.km >= c.oil || (c.visit && c.visit < (finish > current ? finish : current).slice(0, 10))
 }
 // Préfiltrage ergonomique. Le serveur revérifie toutes les écritures sous verrou.
-function conflict(id, start, finish, skip, rental = true) {
+function vehicleIssue(id, start, finish, skip, rental = true, current = now()) {
   const c = get('cars', id)
-  if (!c || c.admin !== 'Actif' || finish <= start || start.slice(0, 10) < c.since || (rental && critical(c, finish))) return true
-  const current = now()
-  return [...db.contracts, ...db.maintenance].some(x => {
-    if (x === skip || x.car !== id || x.status.startsWith('Annul') || expiredPlan(x)) return false
+  if (!c) return 'Sélectionnez un véhicule.'
+  if (c.admin !== 'Actif') return 'Le véhicule est suspendu ou retiré.'
+  if (finish <= start) return 'La fin prévue doit suivre le début prévu.'
+  if (c.since && start.slice(0,10) < c.since) return 'Période antérieure à la mise en circulation du véhicule.'
+  if (rental && c.repair) return 'Réparation requise après le retour. Terminez la réparation avant de louer.'
+  if (rental && c.km >= c.oil) return 'Vidange échue : effectuez la maintenance avant la location.'
+  if (rental && critical(c, finish, current)) return 'Visite technique échue avant la fin prévue.'
+  for (const x of [...db.contracts, ...db.maintenance]) {
+    if (x === skip || x.car !== c.id || x.status.startsWith('Annul') || expiredPlan(x, current)) continue
     const [left, right] = windowOf(x)
-    if (x.status === 'En cours' && ((right <= current && finish > left) || start <= current && current < finish)) return true
-    return start < right && left < finish
-  })
+    if (x.status === 'En cours' && right <= current && finish > left)
+      return 'Retour ou fin de maintenance non enregistré : véhicule indisponible.'
+    if (x.status === 'En cours' && start <= current && current < finish)
+      return 'Véhicule encore engagé : attendez son retour.'
+    if (start < right && left < finish)
+      return 'Ce véhicule est déjà réservé ou en maintenance sur cette période.'
+  }
+  return ''
+}
+function conflict(id, start, finish, skip, rental = true, current = now()) {
+  return Boolean(vehicleIssue(id, start, finish, skip, rental, current))
+}
+
+// Interdit uniquement les jours antérieurs à aujourd'hui, pas les heures du jour même.
+const isPastRentalDay = (value, current = now()) => Boolean(value) && value.slice(0,10) < current.slice(0,10)
+
+function periodError(start, finish, current = now(), rental = true) {
+  if (!start || !finish) return 'Renseignez les deux dates et heures prévues.'
+  if (finish <= start) return 'La fin prévue doit être strictement après le début prévu.'
+  if (finish <= current) return 'La fin prévue est déjà passée. Choisissez une date et une heure futures.'
+  if (rental && isPastRentalDay(start, current)) return 'Le début de la location ne peut pas être antérieur à aujourd’hui.'
+  return ''
+}
+
+// Le clic dans le planning propose un créneau du jour choisi, jamais un autre jour.
+// Si 9 h–18 h chevauche une réservation, chercher le plus grand créneau libre de cette plage.
+function planningPreset(id, selectedDay, current = now()) {
+  if (isPastRentalDay(selectedDay, current)) return null
+  const opening = selectedDay + 'T09:00', closing = selectedDay + 'T18:00'
+  const start = selectedDay === current.slice(0,10) && current > opening ? current : opening
+  const finish = start >= closing ? selectedDay + 'T23:59' : closing
+  const requested = {start, finish}
+  if (periodError(start, finish, current) || !conflict(id, start, finish, undefined, true, current)) return requested
+  const boundaries = new Set([start, finish])
+  for (const x of [...db.contracts, ...db.maintenance]) {
+    if (x.car !== id || x.status.startsWith('Annul') || expiredPlan(x, current)) continue
+    for (const t of windowOf(x)) if (start < t && t < finish) boundaries.add(t)
+  }
+  const times = [...boundaries].sort()
+  let best = requested, length = 0
+  for (let i = 0; i < times.length - 1; i++) {
+    for (let j = times.length - 1; j > i; j--) {
+      const duration = Date.parse(times[j] + 'Z') - Date.parse(times[i] + 'Z')
+      if (duration <= length) break
+      if (!conflict(id, times[i], times[j], undefined, true, current)) {
+        best = {start:times[i], finish:times[j]}
+        length = duration
+        break
+      }
+    }
+  }
+  return best
 }
 
 function state(c) {

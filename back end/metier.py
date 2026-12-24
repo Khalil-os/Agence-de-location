@@ -488,9 +488,12 @@ def edit(cur, state, kind, old, data):
                                            datetime.fromisoformat(x["finish"]))
                     require(not reason, "Contrat engagé : " + str(reason))
     if kind in ("contracts", "maintenance"):
-        require(v["finish"] > datetime.now(), "La période est déjà terminée.")
+        require(v["finish"] > now, "La période est déjà terminée.")
+        if kind == "contracts":
+            require(v["start"].date() >= now.date(),
+                    "Le début de la location ne peut pas être antérieur à aujourd’hui.")
         check_slot(state, find(state, "cars", v["car"]), v["start"], v["finish"], old,
-                   rental=kind == "contracts")
+                   rental=kind == "contracts", now=now)
         if kind == "contracts":
             client = find(state, "clients", v["client"])
             reason = rental_reason(client, v["start"], v["finish"])
