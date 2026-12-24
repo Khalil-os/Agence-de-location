@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101116">
+<title>Motora · Agence de location de véhicules</title>
+<link rel="icon" href="assets/logo.svg">
+<link rel="stylesheet" href="style.css">
+<script src="data.js" defer></script>
+<script src="deck.js" defer></script>
+</head>
+<body>
+<main id="stage" aria-label="Présentation de Motora">
+<header>
+  <button class="brand" data-go="1" aria-label="Motora, revenir au début"><i class="stripes"></i>Motora</button>
+  <span id="chapter"></span>
+  <button class="menu" data-panel="plan" title="Sommaire (S)"><i data-icon="grid"></i>Sommaire</button>
+</header>
+<div id="slides">
+
+<section class="slide night cover" data-title="Motora" data-chapter="Projet n° 02">
+  <div class="garage" aria-hidden="true"></div>
+  <div class="hero-copy">
+    <div class="eyebrow">Projet n° 02 &nbsp; / &nbsp; Merise et bases de données</div>
+    <h1>Motora<em>.</em></h1>
+    <p>Gestion d’une agence<br>de location de véhicules</p>
+    <button class="primary" data-go="2">Démarrer <i data-icon="right"></i></button>
+  </div>
+</section>
+
+<section class="slide night" data-title="Le besoin de l’agence" data-chapter="L’agence">
+  <div class="split intro">
+    <div>
+      <div class="eyebrow">Cahier des charges</div>
+      <h2>Quelle voiture<br>peut partir<br><em>vendredi&nbsp;?</em></h2>
+      <p>L’agent vérifie la disponibilité du véhicule, puis suit la location jusqu’au règlement.</p>
+      <ul class="rows compact"><li>Réserver une voiture sur une période.</li><li>Comparer les deux états des lieux.</li><li>Facturer le retour et prévoir l’entretien.</li></ul>
+    </div>
+    <button class="shot" data-img="cars" aria-label="Agrandir la capture du parc automobile"><img src="assets/cars.png" alt="Écran Véhicules de Motora avec le catalogue et la recherche par dates"><i data-icon="zoom"></i></button>
+  </div>
+</section>
+
+<section class="slide light" data-title="Modèle et véhicule" data-chapter="L’agence">
+  <div class="eyebrow">Le parc automobile</div>
+  <h2>Un modèle, <em>deux véhicules.</em></h2>
+  <div class="model-grid">
+    <div>
+      <h3>Renault Clio V</h3>
+      <p>Le modèle regroupe les caractéristiques communes et le tarif catalogue.</p>
+      <dl class="spec"><div><dt>Catégorie</dt><dd>Citadine</dd></div><div><dt>Énergie</dt><dd>Essence</dd></div><div><dt>Boîte</dt><dd>Manuelle</dd></div><div><dt>Capacité</dt><dd>5 places</dd></div></dl>
+      <div class="price"><strong>300</strong> MAD / jour</div>
+    </div>
+    <div class="copies">
+      <div><div class="photo"></div><small>Véhicule 01</small><strong>12345 | A | 33</strong><span>24 680 km</span></div>
+      <div><div class="photo"></div><small>Véhicule 09</small><strong>45361 | A | 33</strong><span>35 480 km</span></div>
+      <p>Chaque voiture a sa propre immatriculation, son compteur et ses échéances d’entretien.</p>
+    </div>
+  </div>
+</section>
+
+<section class="slide night" data-title="Recherche de disponibilité" data-chapter="L’agence">
+  <div class="eyebrow">Simulation de planning</div>
+  <h2>Une réservation de <em>48 heures</em></h2>
+  <div class="schedule">
+    <div class="schedule-head"><div><strong id="dates"></strong><span>Départ et retour à 9 h</span></div>
+      <div class="selector" aria-label="Choisir le jour de départ"><button data-day="1">Mar.</button><button data-day="2">Mer.</button><button data-day="3">Jeu.</button><button data-day="4" aria-pressed="true">Ven.</button><button data-day="5">Sam.</button></div>
+    </div>
+    <div class="calendar">
+      <div></div><div class="days"><span>Lun.</span><span>Mar.</span><span>Mer.</span><span>Jeu.</span><span>Ven.</span><span>Sam.</span><span>Dim.</span></div><div></div>
+      <strong>Clio V</strong><div class="track"><b style="--a:1;--b:4">Location</b></div><span class="verdict"></span>
+      <strong>Duster</strong><div class="track"><b class="service" style="--a:4;--b:6">Atelier</b></div><span class="verdict"></span>
+      <strong>Peugeot 208</strong><div class="track"><b style="--a:5;--b:7">Location</b></div><span class="verdict"></span>
+    </div>
+    <p id="free" aria-live="polite"></p>
+  </div>
+  <p class="aside">Une réservation peut commencer à l’heure exacte où la précédente se termine. Un retard en cours bloque le départ.</p>
+</section>
+
+<section class="slide light" data-title="Règles de gestion" data-chapter="Analyse Merise">
+  <div class="split policies">
+    <div>
+      <div class="eyebrow">Règles de gestion</div>
+      <h2>Les contrôles<br>avant le départ<em>.</em></h2>
+      <p>Le serveur vérifie le dossier à la réservation et de nouveau au départ.</p>
+      <button class="primary" data-panel="rules">Lire les 30 règles <i data-icon="right"></i></button>
+    </div>
+    <div class="lines">
+      <article><small>RG02 · RG09</small><h3>Identité et permis</h3><p>La CIN et le permis sont uniques. Le client doit avoir deux ans de permis dès l’inscription et rester couvert jusqu’au retour prévu.</p></article>
+      <article><small>RG05 · RG08 · RG24 · RG30</small><h3>État du véhicule</h3><p>Le véhicule doit être actif, libre sur la période, sans réparation en attente ni vidange échue. La visite doit couvrir la location si sa date est connue.</p></article>
+      <article><small>RG10 · RG11</small><h3>Conditions du contrat</h3><p>L’agent peut modifier un contrat planifié. Au départ, le prix, le forfait et les tarifs des pénalités deviennent définitifs.</p></article>
+    </div>
+  </div>
+</section>
+
+<section class="slide night" data-title="Dictionnaire des données" data-chapter="Analyse Merise">
+  <div class="eyebrow">9 tables &nbsp; / &nbsp; 87 colonnes</div>
+  <div class="heading"><h2>Dictionnaire des données</h2><button class="primary" data-panel="dict"><i data-icon="search"></i> Explorer les 87 champs</button></div>
+  <p class="sub">Le prix catalogue et le prix convenu ont le même type, mais ils répondent à deux questions différentes.</p>
+  <div class="sample-wrap"><table class="sample">
+    <thead><tr><th>Table</th><th>Donnée</th><th>Signification</th><th>Type et contrainte</th></tr></thead>
+    <tbody>
+      <tr><td>Modèle</td><td>tarif_journalier</td><td>Prix catalogue actuel</td><td>DECIMAL(10,2) &gt; 0</td></tr>
+      <tr><td>Contrat</td><td>tarif_journalier_applique</td><td>Prix convenu par jour</td><td>DECIMAL(10,2) &gt; 0</td></tr>
+      <tr><td>Véhicule</td><td>immatriculation</td><td>Plaque du véhicule</td><td>VARCHAR(20) UNIQUE</td></tr>
+      <tr><td>État des lieux</td><td>niveau_carburant</td><td>Réservoir rempli en %</td><td>TINYINT UNSIGNED, 0 à 100</td></tr>
+      <tr><td>Facture</td><td>date_paiement</td><td>Date du règlement</td><td>DATETIME, NULL si impayée</td></tr>
+    </tbody>
+  </table></div>
+  <p class="aside">La disponibilité dépend des dates demandées. Motora la calcule à chaque recherche.</p>
+</section>
+
+<section class="slide light" data-title="MCD · Les associations" data-chapter="Analyse Merise">
+  <div class="eyebrow">Modèle conceptuel des données</div>
+  <div class="heading"><h2>Le contrat relie le client au véhicule</h2><button class="outline" data-img="MCD"><i data-icon="zoom"></i> MCD complet</button></div>
+  <div id="concept" aria-label="Les neuf entités et leurs cardinalités"></div>
+  <p class="aside">Chaque contrat porte sur un seul véhicule. Il peut avoir deux états des lieux, deux types de pénalités et une seule facture au maximum.</p>
+</section>
+
+<section class="slide night" data-title="MLD · Les clés" data-chapter="Analyse Merise">
+  <div class="eyebrow">Modèle logique des données</div>
+  <div class="heading"><h2>Des associations aux clés étrangères</h2><button class="outline" data-img="MLD"><i data-icon="zoom"></i> MLD complet</button></div>
+  <div id="logical" aria-label="Extrait des relations de client et véhicule vers contrat et facture">
+  <div class="side-keys">
+    <div class="relation"><b>CLIENT</b><div><small>PK</small>id_client</div></div>
+    <div class="relation"><b>VEHICULE</b><div><small>PK</small>id_vehicule</div></div>
+  </div>
+  <div class="relation key-main"><b>CONTRAT</b><div><small>PK</small>id_contrat</div><div><small>FK</small>id_client</div><div><small>FK</small>id_vehicule</div></div>
+  <div class="relation"><b>FACTURE</b><div><small>PK</small>id_facture</div><div><small>FK</small>id_contrat <strong>UNIQUE</strong></div></div>
+  </div>
+  <div class="explain"><p><b>PK · Clé primaire</b>Elle identifie chaque ligne de la relation.</p><p><b>FK · Clé étrangère</b>Le contrat référence un client et un véhicule existants.</p><p><b>UNIQUE · Unicité</b>Une deuxième facture ne peut pas référencer le même contrat.</p></div>
+</section>
+
+<section class="slide light" data-title="MPD · L’intégrité sous MySQL" data-chapter="Analyse Merise">
+  <div class="eyebrow">Modèle physique des données</div>
+  <div class="heading"><h2>Les contraintes dans MySQL</h2><button class="outline" data-img="MPD"><i data-icon="zoom"></i> MPD complet</button></div>
+  <div class="split physical">
+    <div>
+      <h3>agence_location_v2</h3>
+      <p>Les 9 tables InnoDB utilisent 9 clés primaires et 8 clés étrangères.</p>
+      <ul class="rows"><li><b>NOT NULL</b> impose le relevé du compteur.</li><li><b>CHECK</b> limite le carburant à 100 %.</li><li><b>UNIQUE</b> interdit deux départs ou deux retours pour le même contrat.</li></ul>
+      <button class="primary" data-sql="ETAT_DES_LIEUX">Afficher le SQL <i data-icon="right"></i></button>
+    </div>
+    <div class="snippet">
+      <div class="filename">ETAT_DES_LIEUX <span>Extrait du DDL</span></div>
+      <pre><i>id_etat</i> INT PRIMARY KEY AUTO_INCREMENT,
+<i>type_etat</i> ENUM('DEPART', 'RETOUR') NOT NULL,
+
+<i>kilometrage</i> INT NOT NULL
+    CHECK (kilometrage &gt;= 0),
+
+<i>niveau_carburant</i> TINYINT UNSIGNED NOT NULL
+    CHECK (niveau_carburant BETWEEN 0 AND 100),
+
+<i>id_contrat</i> INT NOT NULL,
+<b>UNIQUE</b> (id_contrat, type_etat),
+<b>FOREIGN KEY</b> (id_contrat)
+    REFERENCES contrat(id_contrat)</pre>
+    </div>
+  </div>
+</section>
+
+<section class="slide night" data-title="Déclencheurs et maintenance" data-chapter="MySQL">
+  <div class="split maintenance">
+    <div>
+      <div class="eyebrow">8 déclencheurs SQL</div>
+      <h2>Quand faut-il<br>prévenir <em>l’agence&nbsp;?</em></h2>
+      <p>Deux déclencheurs vérifient les échéances après chaque ajout ou modification d’un véhicule. Le serveur les revérifie toutes les minutes.</p>
+      <ul class="rows"><li>Vidange dans <b>500 km ou moins</b>.</li><li>Visite technique dans <b>15 jours ou moins</b>.</li></ul>
+      <button class="outline" data-sql="motora_alerte_update">Voir le déclencheur <i data-icon="right"></i></button>
+    </div>
+    <div class="gauge-area">
+      <div class="selector service-mode" role="group" aria-label="Choix de l’échéance">
+        <button id="oil-mode" aria-pressed="true">Vidange</button><button id="visit-mode" aria-pressed="false">Visite technique</button>
+      </div>
+      <div class="gauge"><div id="dial"></div><div class="meter"><strong id="kmleft">320</strong><span id="meter-unit">km avant vidange</span></div></div>
+      <strong id="oilstate" aria-live="polite"></strong>
+      <div id="oil-box">
+        <label for="oil">Compteur <output id="odometer"></output></label>
+        <input type="range" min="24000" max="25000" step="10" value="24680" id="oil" aria-label="Simuler un kilométrage">
+        <div class="gauge-caption">Clio V · Vidange à 25 000 km</div>
+      </div>
+      <div id="visit-box" hidden>
+        <label for="visit">Prochaine visite <output id="visit-text"></output></label>
+        <input type="range" min="-1" max="30" value="5" id="visit" aria-label="Jours avant la prochaine visite">
+        <div class="gauge-caption">Hyundai i10 · La visite reste valable le jour de l’échéance.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="slide light" data-title="Architecture de Motora" data-chapter="Application">
+  <div class="eyebrow">Architecture locale</div>
+  <h2>De l’écran à la base de données</h2>
+  <div class="split architecture">
+    <div class="devices">
+      <button class="shot" data-img="connexion" aria-label="Agrandir l’écran de connexion"><img src="assets/connexion.png" alt="Page de connexion Motora"><i data-icon="zoom"></i></button>
+      <button class="phone" data-img="screen390" aria-label="Agrandir la version mobile"><img src="assets/screen390.png" alt="Motora sur mobile"></button>
+    </div>
+    <div class="lines">
+      <article><small>01 &nbsp; / &nbsp; Navigateur</small><h3>HTML, CSS et JavaScript</h3><p>L’agent consulte, crée ou modifie des fiches. Il peut supprimer celles qui ne sont pas liées à un historique.</p></article>
+      <article><small>02 &nbsp; / &nbsp; API Python</small><h3>Flask et Waitress</h3><p>Flask vérifie la session et les règles métier. Waitress sert l’application sur le port 5050.</p></article>
+      <article><small>03 &nbsp; / &nbsp; Stockage</small><h3>MySQL et InnoDB</h3><p>Python écrit dans la base <code>agence_location_v2</code> sur le port 3306. InnoDB gère les transactions.</p></article>
+    </div>
+  </div>
+</section>
+
+<section class="slide night" data-title="Départ et retour" data-chapter="Application">
+  <div class="eyebrow">Cycle du contrat</div>
+  <h2>Le départ et le retour laissent une trace</h2>
+  <div class="journey">
+    <article><small>01 &nbsp; / &nbsp; Planifié</small><h3>Réservation</h3><p>L’agent choisit le client, le véhicule, les dates et le forfait.</p><strong>500 km inclus</strong><p>Il peut modifier ou annuler le contrat. L’historique reste disponible.</p></article>
+    <article><small>02 &nbsp; / &nbsp; En cours</small><h3>État de départ</h3><p>L’agent relève l’heure, le compteur, le carburant et l’état intérieur et extérieur.</p><strong>30 000 km</strong><p>Le départ doit avoir lieu dans la période prévue. Le tarif est alors fixé.</p></article>
+    <article><small>03 &nbsp; / &nbsp; Clôturé</small><h3>État de retour</h3><p>L’agent répète les relevés et les compare à ceux du départ.</p><strong>30 550 km</strong><p>Un dommage bloque la location jusqu’à la réparation confirmée.</p></article>
+  </div>
+  <p class="aside">En cas de retard, Motora enregistre le retour réel et signale les prochaines réservations à revoir.</p>
+</section>
+
+<section class="slide light" data-title="Simulateur de facture" data-chapter="Application">
+  <div class="split bill">
+    <div>
+      <div class="eyebrow">Cas pratique &nbsp; / &nbsp; 48 heures</div>
+      <h2>Combien doit<br>payer le client<em>&nbsp;?</em></h2>
+      <p>Deux jours à 200 MAD par jour, avec un forfait de 500 km pour toute la location.</p>
+      <label for="distance">Distance parcourue <output id="distance-text"></output></label>
+      <input type="range" id="distance" min="0" max="1000" step="10" value="550">
+      <label for="delay">Retard <output id="delay-text"></output></label>
+      <input type="range" id="delay" min="0" max="72" value="3">
+    </div>
+    <div class="receipt">
+      <div class="bill-head"><strong><i class="stripes"></i> Motora</strong><small>Simulation</small></div>
+      <dl>
+        <div><dt>Location<span>2 jours × 200 MAD</span></dt><dd>400 MAD</dd></div>
+        <div><dt>Kilomètres en plus<span id="kmformula"></span></dt><dd id="kmfee"></dd></div>
+        <div><dt>Retard<span id="lateformula"></span></dt><dd id="latefee"></dd></div>
+      </dl>
+      <div class="total" aria-live="polite"><span>Total</span><b id="sum"></b></div>
+      <button id="reset-bill" class="text-btn"><i data-icon="reset"></i>Reprendre l’exemple initial</button>
+    </div>
+  </div>
+</section>
+
+<section class="slide night" data-title="Clôture et transaction" data-chapter="Application">
+  <div class="eyebrow">Intégrité des écritures</div>
+  <h2>Que se passe-t-il si la facture échoue&nbsp;?</h2>
+  <p class="sub">Lors de la clôture, Python regroupe cinq écritures dans une seule transaction MySQL.</p>
+  <div class="transaction" id="commit">
+    <div><b>01</b>Retour</div><div><b>02</b>Pénalités</div><div><b>03</b>Facture</div><div><b>04</b>Compteur</div><div><b>05</b>Statut du contrat</div>
+  </div>
+  <div class="tx-end">
+    <div aria-live="polite"><strong id="txlabel">COMMIT</strong><p id="txtext">MySQL valide l’ensemble. Le contrat est clôturé et la facture reste à régler.</p></div>
+    <button class="outline" id="txchange">Simuler un échec <i data-icon="right"></i></button>
+  </div>
+  <p class="aside">Un verrou MySQL ordonne les écritures de l’application. Un jeton de version empêche de valider un formulaire périmé.</p>
+</section>
+
+<section class="slide light" data-title="Vues et tableau de bord" data-chapter="Pilotage">
+  <div class="eyebrow">Trois vues SQL</div>
+  <h2>Facturer et encaisser à deux dates</h2>
+  <div class="split reports">
+    <div>
+      <p>Une facture émise le 28 mai et réglée le 2 juin compte dans la facturation de mai et les encaissements de juin.</p>
+      <div class="views">
+        <button data-sql="motora_parc"><b>motora_parc</b>Véhicules, tarifs et échéances<i data-icon="right"></i></button>
+        <button data-sql="motora_factures"><b>motora_factures</b>Montants figés, total et paiement<i data-icon="right"></i></button>
+        <button data-sql="motora_suivi_maintenance"><b>motora_suivi_maintenance</b>Interventions et coût des travaux terminés<i data-icon="right"></i></button>
+      </div>
+    </div>
+    <button class="shot" data-img="dashboard" aria-label="Agrandir le tableau de bord"><img src="assets/dashboard.png" alt="Tableau de bord de Motora avec le planning et les paiements"><i data-icon="zoom"></i></button>
+  </div>
+</section>
+
+<section class="slide night" data-title="Données et vérifications" data-chapter="Validation">
+  <div class="eyebrow">Jeu de démonstration &nbsp; / &nbsp; 02_insert.sql</div>
+  <h2>29 contrats pour vérifier le parcours</h2>
+  <div class="split validation">
+    <div>
+      <div class="distribution" role="img" aria-label="18 contrats clôturés, 7 en cours, 4 planifiés"><i></i><i></i><i></i></div>
+      <div class="stats"><div><b>18</b>Clôturés</div><div><b>7</b>En cours</div><div><b>4</b>Planifiés</div></div>
+      <p>Les 18 contrats clôturés ont chacun deux états des lieux. Les 7 contrats en cours ont seulement un départ.</p>
+      <div class="formula">18 × 2 + 7 = <em>43 relevés</em></div>
+    </div>
+    <div class="lines">
+      <article><small>Base de départ</small><h3>8 modèles, 16 véhicules et 16 clients</h3><p>Le script insère des exemples fictifs uniquement si les neuf tables sont vides.</p></article>
+      <article><small>Tests unitaires</small><h3>57 tests Python réussis</h3><p>Les cas couvrent notamment le permis, les conflits de dates, les dommages et la facture de 600 MAD.</p></article>
+      <article><small>Interface</small><h3>Contrôles JavaScript réussis</h3><p>Les tests couvrent l’inscription, les disponibilités et les montants.</p></article>
+    </div>
+  </div>
+</section>
+
+<section class="slide night cover finish" data-title="Conclusion et questions" data-chapter="Conclusion">
+  <div class="garage" aria-hidden="true"></div>
+  <div class="hero-copy">
+    <div class="eyebrow">Motora &nbsp; / &nbsp; Bilan</div>
+    <h2>Une location,<br>du départ<br>à la <em>facture.</em></h2>
+    <p>Le contrat relie le véhicule, le client, les deux relevés et le montant à régler.</p>
+    <div class="outro">Merci. &nbsp; Des questions&nbsp;?</div>
+    <button class="outline" data-panel="plan">Revoir une partie <i data-icon="grid"></i></button>
+  </div>
+</section>
+</div>
+<footer>
+  <span id="counter"></span>
+  <nav id="rail" aria-label="Aller à une diapositive"></nav>
+  <div class="controls">
+    <button data-panel="notes" title="Notes de présentation (N)" aria-label="Notes de présentation"><i data-icon="notes"></i></button>
+    <button id="full" title="Plein écran (F)" aria-label="Plein écran"><i data-icon="full"></i></button>
+    <button id="prev" title="Précédente (←)" aria-label="Précédente"><i data-icon="left"></i></button>
+    <button id="next" title="Suivante (→)" aria-label="Suivante"><i data-icon="right"></i></button>
+  </div>
+</footer>
+<div class="wipe" aria-hidden="true"><div></div><div></div><div></div></div>
+</main>
+<dialog id="panel" aria-labelledby="panel-title">
+  <div class="bar"><h2 id="panel-title"></h2><button id="close" aria-label="Fermer" title="Fermer (Échap)"><i data-icon="close"></i></button></div>
+  <div id="panel-content"></div>
+</dialog>
+<div id="live" class="sr" aria-live="polite"></div>
+</body>
+</html>
