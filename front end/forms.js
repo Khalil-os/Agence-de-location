@@ -63,7 +63,7 @@ const enums = {
 const numeric = 'mid seats price km oil car client limit extra late cost level'.split(' ')
 const optional = ['email', 'address', 'description', 'notes', 'visit']
 const choices = k => k === 'mid' ? db.models.map(m => [m.id, m.brand + ' ' + m.model]) : k === 'client' ? db
-  .clients.map(p => [p.id, person(p) + ' · ' + p.cin]) : k === 'car' ? db.cars.map(c => [c.id, vehicle(c) +
+  .clients.map(p => [p.id, person(p) + ' · ' + p.cin + (p.needsCorrection ? ' · À régulariser' : '')]) : k === 'car' ? db.cars.map(c => [c.id, vehicle(c) +
     ' · ' + c.plate
   ]) : enums[k]?.map(v => [v, v])
 
@@ -210,10 +210,9 @@ function edit(k, id, preset = {}) {
           active(x) && x.car === old.id)) return 'Ce véhicule a des opérations en cours ou planifiées.'
     }
     if (v.start) {
-      if (v.finish <= v.start) return 'La fin doit suivre le début.'
-      if (v.finish <= now()) return 'La période est déjà terminée.'
-      if (get('cars', v.car).admin !== 'Actif' || conflict(v.car, v.start, v.finish, old, k === 'contracts'))
-      return 'Véhicule indisponible sur cette période.'
+      const reason = periodError(v.start, v.finish, now(), k === 'contracts') ||
+        vehicleIssue(v.car, v.start, v.finish, old, k === 'contracts')
+      if (reason) return reason
       if (k === 'contracts') {
         const reason = permitError(get('clients', v.client), v.start, v.finish)
         if (reason) return reason
@@ -256,29 +255,42 @@ function edit(k, id, preset = {}) {
     car,
     price
   } = f.elements
-  let preferred = old?.car ?? preset.car
-  if (preferred != null) car.value = preferred
+  const preferred = old?.car ?? preset.car
+  if (preferred != null) car.value = String(preferred)
+  let previousCar = car.value
+  let firstUpdate = true
 
   function update(e) {
-    if (e?.target === car) preferred = Number(car.value)
-    const valid = start.value && finish.value > start.value && finish.value > now()
-    for (let opt of car.options) {
-      const c = get('cars', opt.value)
-      opt.disabled = c.admin !== 'Actif' || valid && conflict(c.id, start.value, finish.value, old, k === 'contracts')
+    const current = now()
+    const rental = k === 'contracts'
+    if (rental) {
+      start.min = current.slice(0,10) + 'T00:00'
+      finish.min = start.value > start.min ? start.value : start.min
     }
-    const selected = car.value
-    if (car.selectedOptions[0]?.disabled || !selected) car.selectedIndex = [...car.options].findIndex(opt =>
-      !opt.disabled && (preferred == null || Number(opt.value) === preferred))
-    if (price && car.value && (selected !== car.value || e?.target === car)) price.value = model(get('cars',
-      car.value)).price
-    const permitIssue = k === 'contracts' && valid ? permitError(get('clients', f.elements.client.value), start.value, finish.value) : ''
-    $('#hint').textContent = permitIssue || (!valid ? 'Vérifiez la période.' : !car.value ?
-      'Indisponible. Modifiez la période ou sélectionnez un véhicule libre.' : price ? days(start.value,
-        finish.value) + ' jour(s) · ' + money(days(start.value, finish.value) * price.value) +
-      ' hors pénalités' : '')
-    f.querySelector('button.primary').disabled = !valid || !car.value || Boolean(permitIssue)
+    const dateIssue = periodError(start.value, finish.value, current, rental)
+    for (let opt of car.options) {
+      // Ne pas remplacer silencieusement le véhicule choisi dans le planning.
+      // Les véhicules restent sélectionnables pour permettre d'ajuster les dates.
+      opt.dataset.baseLabel ??= opt.textContent
+      const issue = dateIssue ? '' : vehicleIssue(opt.value, start.value, finish.value, old, rental, current)
+      opt.textContent = opt.dataset.baseLabel + (issue ? ' · Indisponible' : '')
+    }
+    if (firstUpdate && preferred == null && !dateIssue) {
+      const free = [...car.options].find(opt => !vehicleIssue(opt.value, start.value, finish.value, old, rental, current))
+      if (free) car.value = free.value
+    }
+    firstUpdate = false
+    if (price && car.value && previousCar !== car.value) price.value = model(get('cars', car.value)).price
+    previousCar = car.value
+    const carIssue = dateIssue ? '' : vehicleIssue(car.value, start.value, finish.value, old, rental, current)
+    const permitIssue = rental && !dateIssue ? permitError(get('clients', f.elements.client.value), start.value, finish.value) : ''
+    const issue = dateIssue || carIssue || permitIssue
+    $('#hint').textContent = issue || (price ? days(start.value, finish.value) + ' jour(s) · ' +
+      money(days(start.value, finish.value) * price.value) + ' hors pénalités' : '')
+    f.querySelector('button.primary').disabled = Boolean(issue)
   }
   f.oninput = update;
+  f.onchange = update;
   update()
 }
 
@@ -457,15 +469,20 @@ document.addEventListener('click', async e => {
         client: +k
       });
       break
-    case 'book':
+    case 'book': {
+      // Sécurité supplémentaire si la page est restée ouverte après minuit.
+      const preset = id ? planningPreset(+k, id) : {}
+      if (preset === null) {
+        notify('Impossible de réserver une date antérieure à aujourd’hui.')
+        render()
+        break
+      }
       edit('contracts', undefined, {
         car: +k,
-        ...(id ? {
-          start: id + 'T09:00',
-          finish: id + 'T18:00'
-        } : {})
+        ...preset
       });
       break
+    }
     case 'service':
       edit('maintenance', undefined, {
         car: +k,

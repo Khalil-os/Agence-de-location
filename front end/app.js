@@ -187,13 +187,24 @@ function alertRows(n) {
   }).join('')
 }
 
+function planningDayButton(carId, selectedDay, current = now()) {
+  if (isPastRentalDay(selectedDay, current)) {
+    const reason = esc('Date passée, non réservable : ' + fmt(selectedDay))
+    return '<button type="button" class="past-day" data-past-day="' + selectedDay +
+      '" disabled aria-label="' + reason + '" title="' + reason + '"></button>'
+  }
+  return btn('book ' + carId + ' ' + selectedDay, '',
+    selectedDay === current.slice(0,10) ? 'today' : '', 'Créer un contrat le ' + fmt(selectedDay))
+}
+
 function schedule() {
   const full = page === 'calendar',
     dates = Array.from({
       length: 7
     }, (_, i) => day(i + offset)),
     first = dates[0],
-    last = day(offset + 7)
+    last = day(offset + 7),
+    current = now()
   const events = [...db.contracts, ...db.maintenance].map(x => ({
     ...x,
     start: x.departure?.time || x.actualStart || x.start,
@@ -218,14 +229,13 @@ function schedule() {
     }) + '</b>' + btn('week 7', icon('right'), '', 'Semaine suivante') + btn('week 0', 'Aujourd’hui') +
     '</div></div>' +
     '<div class="scroll"><div class="schedule"><div class="line days"><div>Véhicule</div><div class="track">' +
-    dates.map(d => '<span class="' + (d === day() ? 'today' : '') + '">' + fmt(d, {
+    dates.map(d => '<span class="' + (isPastRentalDay(d, current) ? 'past-day' : d === current.slice(0,10) ? 'today' : '') + '">' + fmt(d, {
       weekday: 'short'
     }).replace('.', '') + ' <b>' + Number(d.slice(-2)) + '</b></span>').join('') + '</div></div>' +
     db.cars.slice(0, full ? undefined : 5).map(c => '<div class="line">' + btn('view cars ' + c.id,
-      nameplate(c), 'nameplate') + '<div class="track">' + dates.map(d => btn('book ' + c.id + ' ' + d,
-      '', d === day() ? 'today' : '', 'Créer un contrat le ' + fmt(d))).join('') + events.filter(x => x
+      nameplate(c), 'nameplate') + '<div class="track">' + dates.map(d => planningDayButton(c.id, d, current)).join('') + events.filter(x => x
       .car === c.id).map(bar).join('') + '</div></div>').join('') + '</div></div>' +
-    '<footer><div class="legend"><span class="blue">En cours</span><span class="purple">Planifié</span><span class="orange">Maintenance</span><span class="gray">Clôturé</span></div>' +
+    '<footer><div class="legend"><span class="blue">En cours</span><span class="purple">Planifié</span><span class="orange">Maintenance</span><span class="gray">Clôturé</span><span class="past-day-label">Jours passés non réservables</span></div>' +
     (full ? '' : btn('go calendar', 'Voir le planning ' + icon('arrow'), 'link')) + '</footer></article>'
 }
 

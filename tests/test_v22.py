@@ -26,6 +26,7 @@ class RentalRules(unittest.TestCase):
         for issued in [None, self.now.date().isoformat()]:
             self.p["obtained"] = issued
             x = contract(self.now, start=-1, finish=2)
+            x["start"] = max(x["start"], self.now.date().isoformat()+"T00:00")
             with self.assertRaises(m.Invalid):
                 m.edit(self.cur, self.s, "contracts", None, x)
             with self.assertRaises(m.Invalid):

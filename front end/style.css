@@ -490,6 +490,22 @@ article footer {
   background: #ffeeee
 }
 
+.schedule .track>button.past-day:disabled {
+  background: var(--border);
+  background-image: repeating-linear-gradient(135deg, transparent 0 5px, rgba(115,121,137,.1) 5px 6px);
+  opacity: .65;
+  cursor: not-allowed
+}
+
+.schedule .track>span.past-day {
+  opacity: .65
+}
+
+.legend .past-day-label:before {
+  background: var(--border);
+  border: 1px solid var(--muted)
+}
+
 .nameplate {
   height: 64px;
   border-radius: 0;

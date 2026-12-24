@@ -119,6 +119,11 @@ BEGIN
     DECLARE permis_obtention DATE;
     DECLARE permis_expiration DATE;
     DECLARE profil_valide BOOLEAN DEFAULT FALSE;
+    -- Une nouvelle planification ne peut pas commencer avant la date du jour.
+    -- Les contrats historiques du jeu de démonstration restent importables.
+    IF NEW.statut='PLANIFIE' AND DATE(NEW.date_debut_prevue) < CURDATE() THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Date de debut de location anterieure a la date du jour';
+    END IF;
         SELECT date_obtention_permis, date_expiration_permis,
             (REGEXP_LIKE(nom, CONCAT('^', CHAR(92 USING utf8mb4), 'p{L}{1,20}', CHAR(92 USING utf8mb4), 'z'), 'c')
         AND REGEXP_LIKE(prenom, CONCAT('^', CHAR(92 USING utf8mb4), 'p{L}{1,20}', CHAR(92 USING utf8mb4), 'z'), 'c')
@@ -142,6 +147,10 @@ BEGIN
     DECLARE permis_obtention DATE;
     DECLARE permis_expiration DATE;
     DECLARE profil_valide BOOLEAN DEFAULT FALSE;
+    -- Contrôle lors d'une modification de planification, sans bloquer départ, retour ou annulation.
+    IF NEW.statut='PLANIFIE' AND DATE(NEW.date_debut_prevue) < CURDATE() THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Date de debut de location anterieure a la date du jour';
+    END IF;
     -- Une clôture ou annulation reste possible pour ne pas bloquer un retour réel.
     IF NEW.statut IN ('PLANIFIE','EN_COURS') THEN
         SELECT date_obtention_permis, date_expiration_permis,

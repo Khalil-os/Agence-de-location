@@ -26,6 +26,14 @@ class SQLScripts(unittest.TestCase):
         self.assertIn("motora_client_update",triggers)
         self.assertIn("motora_contrat_insert",triggers)
 
+    def test_past_planning_guard(self):
+        scripts=self.read("03_vues_alertes.sql")
+        for name in ("motora_contrat_insert","motora_contrat_guard"):
+            trigger=next(s for s in scripts if s.startswith("CREATE TRIGGER "+name+"\n"))
+            self.assertIn("IF NEW.statut='PLANIFIE' AND DATE(NEW.date_debut_prevue) < CURDATE()",trigger)
+            self.assertIn("Date de debut de location anterieure a la date du jour",trigger)
+        # Les historiques EN_COURS / CLOTURE ne sont pas visés.
+
     def test_seed_transaction(self):
         commands=self.read("02_insert.sql")
         self.assertIn("START TRANSACTION",commands)

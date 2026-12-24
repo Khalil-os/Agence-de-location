@@ -67,6 +67,24 @@ def main():
                     raise AssertionError("Écriture SQL invalide acceptée : "+sql)
             print("PASS : noms, téléphone et dates du permis protégés en SQL.")
 
+            # Vérification SQL directe : hier -> demain, même avec permis valide.
+            for sql in (
+                "INSERT INTO contrat (date_debut_prevue,date_fin_prevue,tarif_journalier_applique,"
+                "kilometrage_autorise,tarif_km_supplementaire,tarif_penalite_retard,statut,id_client,id_vehicule) "
+                "VALUES (CURDATE()-INTERVAL 1 DAY,CURDATE()+INTERVAL 1 DAY,450,500,2,150,'PLANIFIE',16,16)",
+                "UPDATE contrat SET date_debut_prevue=CURDATE()-INTERVAL 1 DAY WHERE id_contrat=20"
+            ):
+                try:
+                    cur.execute(sql)
+                except mysql.connector.Error as e:
+                    check(e.errno==1644 and "anterieure a la date du jour" in e.msg,
+                          "Refus de planification antérieure attendu")
+                    cn.rollback()
+                else:
+                    cn.rollback()
+                    raise AssertionError("Planification rétroactive acceptée")
+            print("PASS : planification rétroactive refusée par INSERT et UPDATE.")
+
             # Compteur verrouillé même lors d'une écriture SQL directe.
             try:
                 cur.execute("UPDATE vehicule SET kilometrage_actuel=kilometrage_actuel-1 WHERE id_vehicule=16")
@@ -90,7 +108,7 @@ def main():
             cur.execute("SELECT GET_LOCK(%s,0) AS ok",(lock,));check(cur.fetchone()["ok"]==1,"Verrou initial")
             with mysql.connector.connect(**kw,database=schema) as other,other.cursor(dictionary=True) as c2:
                 now=datetime.now().replace(second=0,microsecond=0)
-                data=dict(start=stamp(now-timedelta(minutes=1)),finish=stamp(now+timedelta(hours=47,minutes=59)),
+                data=dict(start=stamp(max(now-timedelta(minutes=1),now.replace(hour=0,minute=0))),finish=stamp(now+timedelta(hours=47,minutes=59)),
                           price=200,limit=500,extra=2,late=100,client=1,car=16)
                 cid=change(cur,snapshot(cur,lock=True),dict(kind="contracts",action="edit",data=data))
                 c2.execute("SELECT GET_LOCK(%s,0) AS ok",(lock,));check(c2.fetchone()["ok"]==0,"Deuxième écriture non verrouillée")
