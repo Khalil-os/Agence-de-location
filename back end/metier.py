@@ -217,6 +217,8 @@ def snapshot(cur, lock=False):
             if kind == "clients":
                 item["phoneRegion"], item["nationalPhone"] = phone_parts(item["phone"])
                 item["needsCorrection"] = bool(client_reason(item))
+            if kind == "cars":
+                item["repair"] = bool(row["reparation_requise"])
             if "statut" in row:
                 item["status"] = ENUM[row["statut"]]
             if kind == "contracts":
@@ -314,7 +316,20 @@ def overlaps(start, finish, left, right):
     return start < right and left < finish
 
 
+RETURN_CHOICES = {
+    "outside": ("Bon état", "Rayure", "Bosse", "Vitre cassée", "Accident", "Autre dommage"),
+    "inside": ("Bon état", "Tache", "Siège déchiré", "Équipement cassé", "Autre dommage"),
+}
+
+
+def licence_error(client, start, finish):
+    return permit_period(client_date(client.get("obtained")), client_date(client.get("expires")),
+                         start.date(), finish.date())
+
+
 def critical_reason(car, planned_end):
+    if car.get("repair"):
+        return "Réparation requise après le retour. Terminez une intervention de type Réparation."
     if car["km"] >= car["oil"]:
         return "Vidange échue : effectuez la maintenance avant une location."
     if car.get("visit") and date.fromisoformat(car["visit"]) < planned_end.date():
@@ -322,15 +337,31 @@ def critical_reason(car, planned_end):
     return None
 
 
+def expired_plan(item, now):
+    return (item["status"].startswith("Planifi")
+            and datetime.fromisoformat(item["finish"]) <= now)
+
+
+def engaged(item, now):
+    return item["status"] == "En cours" or (
+        item["status"].startswith("Planifi") and not expired_plan(item, now)
+    )
+
+
 def check_slot(state, car, start, finish, old=None, starting=False, rental=True, now=None):
     now = now or datetime.now()
     require(car["admin"] == "Actif", "Véhicule non actif.")
     require(start < finish, "La fin doit suivre le début.")
+    require(start.date() >= date.fromisoformat(car["since"]),
+            "Période antérieure à la mise en circulation.")
+    if starting:
+        require(finish > now, "Période expirée. Replanifiez ou annulez.")
     if rental:
         reason = critical_reason(car, max(finish, now))
         require(not reason, reason)
     for item in state["contracts"] + state["maintenance"]:
-        if item is old or item["car"] != car["id"] or item["status"].startswith("Annul"):
+        if (item is old or item["car"] != car["id"]
+                or item["status"].startswith("Annul") or expired_plan(item, now)):
             continue
         left, right = operation_window(item)
         if item["status"] == "En cours":
@@ -369,9 +400,7 @@ def client_reason(client):
 
 
 def rental_reason(client, start, finish):
-    return client_reason(client) or permit_period(
-        client_date(client.get("obtained")), client_date(client.get("expires")),
-        start.date(), finish.date())
+    return client_reason(client) or licence_error(client, start, finish)
 
 
 def planning_conflicts(state, now=None):
@@ -385,11 +414,18 @@ def planning_conflicts(state, now=None):
             continue
         start, finish = operation_window(plan)
         car = find(state, "cars", plan["car"])
-        reason = (rental_reason(find(state, "clients", plan["client"]), start, finish)
-                  or critical_reason(car, max(finish, now))) if kind == "contracts" else None
+        reason = None
+        if expired_plan(plan, now):
+            reason = "Période expirée. Replanifiez ou annulez cette opération."
+        elif start.date() < date.fromisoformat(car["since"]):
+            reason = "Période antérieure à la mise en circulation. Modifiez les dates."
+        elif kind == "contracts":
+            reason = critical_reason(car, max(finish, now)) or rental_reason(
+                find(state, "clients", plan["client"]), start, finish)
         if not reason:
             for _, other in operations:
-                if other is plan or other["car"] != plan["car"] or other["status"].startswith("Annul"):
+                if (other is plan or other["car"] != plan["car"]
+                        or other["status"].startswith("Annul") or expired_plan(other, now)):
                     continue
                 left, right = operation_window(other)
                 if (other["status"] == "En cours" and right <= now and finish > left) or overlaps(start, finish, left, right):
@@ -418,19 +454,28 @@ def invoice_values(state, x, car, actual_time, actual_km):
 
 
 def edit(cur, state, kind, old, data):
+    now = datetime.now()
     v = parse(COLUMNS[kind], data)
     if kind == "cars":
         find(state, "models", v["mid"])
         require(v["since"] <= date.today(), "Mise en circulation future.")
         if old:
             require(v["km"] >= old["km"], "Le kilométrage ne peut pas diminuer.")
+            operations = [x for x in state["contracts"] + state["maintenance"]
+                          if x["car"] == old["id"]]
+            require(v["km"] == old["km"] or not any(
+                x["status"] == "En cours" for x in operations
+            ), "Compteur verrouillé pendant une location ou une intervention.")
+            require(v["oil"] == old["oil"] and serialize(v["visit"]) == old["visit"],
+                    "Modifiez les échéances à la clôture de la maintenance correspondante.")
+            if serialize(v["since"]) != old["since"]:
+                require(all(v["since"] <= datetime.fromisoformat(x["start"]).date()
+                            for x in operations if not x["status"].startswith("Annul")
+                            and not expired_plan(x, now)),
+                        "Une opération précède cette date de mise en circulation.")
             if v["admin"] != "ACTIF" or v["mid"] != old["mid"]:
                 require(
-                    not any(
-                        x["car"] == old["id"]
-                        and x["status"] in ("En cours", "Planifié", "Planifiée")
-                        for x in state["contracts"] + state["maintenance"]
-                    ),
+                    not any(engaged(x, now) for x in operations),
                     "Véhicule engagé.",
                 )
     if kind == "clients":
@@ -461,6 +506,8 @@ def inspect_car(cur, state, x, car, starting, data):
     if starting:
         require(datetime.fromisoformat(x["start"]) <= v["time"] < finish,
                 "Le départ doit se situer dans la période réservée.")
+        require(datetime.fromisoformat(x["start"]).date() >= date.fromisoformat(car["since"]),
+                "Corrigez la période antérieure à la mise en circulation.")
         check_slot(state, car, v["time"], finish, x, True)
         require(v["km"] < car["oil"], "Vidange échue au kilométrage de départ.")
         reason = rental_reason(find(state, "clients", x["client"]),
@@ -473,6 +520,8 @@ def inspect_car(cur, state, x, car, starting, data):
             "Retour antérieur au départ.",
         )
         require(v["km"] >= x["departure"]["km"], "Kilométrage inférieur au départ.")
+        for key, choices in RETURN_CHOICES.items():
+            require(v[key] in choices, "Sélectionnez les deux états du véhicule au retour.")
     # Le fait réel doit être enregistré même si le retour chevauche une prochaine réservation.
     record(cur, "etat_des_lieux", dict(**mapped("inspection", v),
            id_contrat=x["id"], type_etat="DEPART" if starting else "RETOUR"))
@@ -489,7 +538,10 @@ def inspect_car(cur, state, x, car, starting, data):
                 })
         record(cur, "facture", dict(invoice,
             numero_facture=f"FAC-{date.today().year}-{x['id']:05d}", id_contrat=x["id"]))
-    record(cur, "vehicule", {"kilometrage_actuel": v["km"]}, car["id"])
+    vehicle = {"kilometrage_actuel": v["km"]}
+    if not starting and any(v[k] != "Bon état" for k in RETURN_CHOICES):
+        vehicle["reparation_requise"] = 1
+    record(cur, "vehicule", vehicle, car["id"])
     record(cur, "contrat", {"statut": "EN_COURS" if starting else "CLOTURE"}, x["id"])
 
 
@@ -502,6 +554,8 @@ def service(cur, state, x, car, starting, data):
         )
         actual_start = datetime.now().replace(second=0, microsecond=0)
         require(start <= actual_start < finish, "Modifiez les dates de l’intervention.")
+        require(start.date() >= date.fromisoformat(car["since"]),
+                "Corrigez la période antérieure à la mise en circulation.")
         check_slot(state, car, actual_start, finish, x, True, rental=False)
         record(cur, "maintenance", {"statut": "EN_COURS", "date_debut_reelle": actual_start}, x["id"])
         return
@@ -509,6 +563,10 @@ def service(cur, state, x, car, starting, data):
     require(x.get("actualStart") and datetime.fromisoformat(x["actualStart"]) <= v["actual"] <= datetime.now(), "Fin réelle incorrecte.")
     require(v["km"] >= car["km"], "Vérifiez le kilométrage.")
     updates = {"kilometrage_actuel": v["km"]}
+    if x["type"] == "Réparation" and car.get("repair"):
+        require(data.get("restored") in ("Oui", "Non"), "Confirmez l’état après réparation.")
+        if data["restored"] == "Oui":
+            updates["reparation_requise"] = 0
     if x["type"] == "Vidange":
         oil = parse(["oil"], data)["oil"]
         require(oil > v["km"], "Vérifiez la prochaine vidange.")

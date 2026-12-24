@@ -107,41 +107,41 @@ SELECT * FROM (
 INSERT INTO etat_des_lieux (type_etat, date_heure, kilometrage, niveau_carburant, etat_exterieur, etat_interieur, id_contrat)
 SELECT * FROM (
     SELECT 'DEPART' AS type_etat, @jour - INTERVAL 4 DAY + INTERVAL 10 HOUR AS date_heure, 40650 AS kilometrage, 95 AS niveau_carburant, 'Bon état' AS etat_exterieur, 'Propre' AS etat_interieur, 1 AS id_contrat
-    UNION ALL SELECT 'RETOUR', @jour - INTERVAL 1 DAY + INTERVAL 13 HOUR, 40880, 70, 'Bon état', 'Propre', 1
+    UNION ALL SELECT 'RETOUR', @jour - INTERVAL 1 DAY + INTERVAL 13 HOUR, 40880, 70, 'Bon état', 'Bon état', 1
     UNION ALL SELECT 'DEPART', @jour - INTERVAL 5 DAY + INTERVAL 10 HOUR, 41434, 95, 'Bon état', 'Propre', 2
-    UNION ALL SELECT 'RETOUR', @jour - INTERVAL 2 DAY + INTERVAL 10 HOUR, 42230, 70, 'Bon état', 'Propre', 2
+    UNION ALL SELECT 'RETOUR', @jour - INTERVAL 2 DAY + INTERVAL 10 HOUR, 42230, 70, 'Bon état', 'Bon état', 2
     UNION ALL SELECT 'DEPART', @jour - INTERVAL 6 DAY + INTERVAL 10 HOUR, 43350, 95, 'Bon état', 'Propre', 3
-    UNION ALL SELECT 'RETOUR', @jour - INTERVAL 3 DAY + INTERVAL 10 HOUR, 43580, 70, 'Bon état', 'Propre', 3
+    UNION ALL SELECT 'RETOUR', @jour - INTERVAL 3 DAY + INTERVAL 10 HOUR, 43580, 70, 'Bon état', 'Bon état', 3
     UNION ALL SELECT 'DEPART', @jour - INTERVAL 7 DAY + INTERVAL 10 HOUR, 44700, 95, 'Bon état', 'Propre', 4
-    UNION ALL SELECT 'RETOUR', @jour - INTERVAL 4 DAY + INTERVAL 10 HOUR, 44930, 70, 'Bon état', 'Propre', 4
+    UNION ALL SELECT 'RETOUR', @jour - INTERVAL 4 DAY + INTERVAL 10 HOUR, 44930, 70, 'Bon état', 'Bon état', 4
     UNION ALL SELECT 'DEPART', @jour - INTERVAL 8 DAY + INTERVAL 10 HOUR, 40420, 95, 'Bon état', 'Propre', 5
-    UNION ALL SELECT 'RETOUR', @jour - INTERVAL 5 DAY + INTERVAL 10 HOUR, 40650, 70, 'Bon état', 'Propre', 5
+    UNION ALL SELECT 'RETOUR', @jour - INTERVAL 5 DAY + INTERVAL 10 HOUR, 40650, 70, 'Bon état', 'Bon état', 5
     UNION ALL SELECT 'DEPART', @jour - INTERVAL 9 DAY + INTERVAL 10 HOUR, 40634, 95, 'Bon état', 'Propre', 6
-    UNION ALL SELECT 'RETOUR', @jour - INTERVAL 6 DAY + INTERVAL 13 HOUR, 41434, 70, 'Bon état', 'Propre', 6
+    UNION ALL SELECT 'RETOUR', @jour - INTERVAL 6 DAY + INTERVAL 13 HOUR, 41434, 70, 'Bon état', 'Bon état', 6
     UNION ALL SELECT 'DEPART', @jour - INTERVAL 10 DAY + INTERVAL 10 HOUR, 43120, 95, 'Bon état', 'Propre', 7
-    UNION ALL SELECT 'RETOUR', @jour - INTERVAL 7 DAY + INTERVAL 10 HOUR, 43350, 70, 'Bon état', 'Propre', 7
+    UNION ALL SELECT 'RETOUR', @jour - INTERVAL 7 DAY + INTERVAL 10 HOUR, 43350, 70, 'Bon état', 'Bon état', 7
     UNION ALL SELECT 'DEPART', @jour - INTERVAL 11 DAY + INTERVAL 10 HOUR, 44470, 95, 'Bon état', 'Propre', 8
-    UNION ALL SELECT 'RETOUR', @jour - INTERVAL 8 DAY + INTERVAL 10 HOUR, 44700, 70, 'Bon état', 'Propre', 8
+    UNION ALL SELECT 'RETOUR', @jour - INTERVAL 8 DAY + INTERVAL 10 HOUR, 44700, 70, 'Bon état', 'Bon état', 8
     UNION ALL SELECT 'DEPART', @jour - INTERVAL 12 DAY + INTERVAL 10 HOUR, 40190, 95, 'Bon état', 'Propre', 9
-    UNION ALL SELECT 'RETOUR', @jour - INTERVAL 9 DAY + INTERVAL 10 HOUR, 40420, 70, 'Bon état', 'Propre', 9
+    UNION ALL SELECT 'RETOUR', @jour - INTERVAL 9 DAY + INTERVAL 10 HOUR, 40420, 70, 'Bon état', 'Bon état', 9
     UNION ALL SELECT 'DEPART', @jour - INTERVAL 13 DAY + INTERVAL 10 HOUR, 39830, 95, 'Bon état', 'Propre', 10
-    UNION ALL SELECT 'RETOUR', @jour - INTERVAL 10 DAY + INTERVAL 10 HOUR, 40634, 70, 'Bon état', 'Propre', 10
+    UNION ALL SELECT 'RETOUR', @jour - INTERVAL 10 DAY + INTERVAL 10 HOUR, 40634, 70, 'Bon état', 'Bon état', 10
     UNION ALL SELECT 'DEPART', @jour - INTERVAL 14 DAY + INTERVAL 10 HOUR, 42890, 95, 'Bon état', 'Propre', 11
-    UNION ALL SELECT 'RETOUR', @jour - INTERVAL 11 DAY + INTERVAL 13 HOUR, 43120, 70, 'Bon état', 'Propre', 11
+    UNION ALL SELECT 'RETOUR', @jour - INTERVAL 11 DAY + INTERVAL 13 HOUR, 43120, 70, 'Bon état', 'Bon état', 11
     UNION ALL SELECT 'DEPART', @jour - INTERVAL 15 DAY + INTERVAL 10 HOUR, 44240, 95, 'Bon état', 'Propre', 12
-    UNION ALL SELECT 'RETOUR', @jour - INTERVAL 12 DAY + INTERVAL 10 HOUR, 44470, 70, 'Bon état', 'Propre', 12
+    UNION ALL SELECT 'RETOUR', @jour - INTERVAL 12 DAY + INTERVAL 10 HOUR, 44470, 70, 'Bon état', 'Bon état', 12
     UNION ALL SELECT 'DEPART', @jour - INTERVAL 16 DAY + INTERVAL 10 HOUR, 39960, 95, 'Bon état', 'Propre', 13
-    UNION ALL SELECT 'RETOUR', @jour - INTERVAL 13 DAY + INTERVAL 10 HOUR, 40190, 70, 'Bon état', 'Propre', 13
+    UNION ALL SELECT 'RETOUR', @jour - INTERVAL 13 DAY + INTERVAL 10 HOUR, 40190, 70, 'Bon état', 'Bon état', 13
     UNION ALL SELECT 'DEPART', @jour - INTERVAL 17 DAY + INTERVAL 10 HOUR, 39022, 95, 'Bon état', 'Propre', 14
-    UNION ALL SELECT 'RETOUR', @jour - INTERVAL 14 DAY + INTERVAL 10 HOUR, 39830, 70, 'Bon état', 'Propre', 14
+    UNION ALL SELECT 'RETOUR', @jour - INTERVAL 14 DAY + INTERVAL 10 HOUR, 39830, 70, 'Bon état', 'Bon état', 14
     UNION ALL SELECT 'DEPART', @jour - INTERVAL 18 DAY + INTERVAL 10 HOUR, 42660, 95, 'Bon état', 'Propre', 15
-    UNION ALL SELECT 'RETOUR', @jour - INTERVAL 15 DAY + INTERVAL 10 HOUR, 42890, 70, 'Bon état', 'Propre', 15
+    UNION ALL SELECT 'RETOUR', @jour - INTERVAL 15 DAY + INTERVAL 10 HOUR, 42890, 70, 'Bon état', 'Bon état', 15
     UNION ALL SELECT 'DEPART', @jour - INTERVAL 19 DAY + INTERVAL 10 HOUR, 44010, 95, 'Bon état', 'Propre', 16
-    UNION ALL SELECT 'RETOUR', @jour - INTERVAL 16 DAY + INTERVAL 13 HOUR, 44240, 70, 'Bon état', 'Propre', 16
+    UNION ALL SELECT 'RETOUR', @jour - INTERVAL 16 DAY + INTERVAL 13 HOUR, 44240, 70, 'Bon état', 'Bon état', 16
     UNION ALL SELECT 'DEPART', @jour - INTERVAL 5 DAY + INTERVAL 10 HOUR, 25800, 95, 'Bon état', 'Propre', 17
-    UNION ALL SELECT 'RETOUR', @jour - INTERVAL 1 DAY + INTERVAL 17 HOUR, 26030, 70, 'Bon état', 'Propre', 17
+    UNION ALL SELECT 'RETOUR', @jour - INTERVAL 1 DAY + INTERVAL 17 HOUR, 26030, 70, 'Bon état', 'Bon état', 17
     UNION ALL SELECT 'DEPART', @jour - INTERVAL 6 DAY + INTERVAL 10 HOUR, 28500, 95, 'Bon état', 'Propre', 18
-    UNION ALL SELECT 'RETOUR', @jour - INTERVAL 3 DAY + INTERVAL 17 HOUR, 28730, 70, 'Bon état', 'Propre', 18
+    UNION ALL SELECT 'RETOUR', @jour - INTERVAL 3 DAY + INTERVAL 17 HOUR, 28730, 70, 'Bon état', 'Bon état', 18
     UNION ALL SELECT 'DEPART', @jour - INTERVAL 2 DAY + INTERVAL 8 HOUR, 24680, 95, 'Bon état', 'Propre', 19
     UNION ALL SELECT 'DEPART', @jour - INTERVAL 1 DAY + INTERVAL 10 HOUR, 27380, 95, 'Bon état', 'Propre', 21
     UNION ALL SELECT 'DEPART', @jour - INTERVAL 3 DAY + INTERVAL 9 HOUR, 30080, 95, 'Bon état', 'Propre', 23

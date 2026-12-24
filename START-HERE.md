@@ -2,7 +2,7 @@
 
 The interface is in French. This guide uses the exact menu labels so you can follow along on screen. Use fictitious data on a local Windows PC. Each teammate has a separate database. Pushing code to GitHub does not sync records.
 
-**Upgrading from 2.1** — Stop Motora, back up MySQL, extract this package and run `Mise-a-jour-Motora.cmd` once with the MySQL installation account. Fill in the original licence issue dates for existing clients before renting. The two-year minimum applies on the scheduled start date. See README.md for full instructions.
+**Upgrading an existing installation** — Stop Motora, back up MySQL, extract this package and run `Mise-a-jour-Motora.cmd` once with the MySQL installation account. Fill in the original licence issue dates for existing clients before renting. The two-year minimum applies at client registration and again at rental start. See README.md for full instructions.
 
 ## 1. Start the application
 
@@ -53,7 +53,7 @@ FROM motora_factures ORDER BY id_contrat DESC LIMIT 5;
 
 Keep your existing Git clone and its history. Copy only the changed files from this package onto a feature branch after reviewing local edits. Compare with git diff and review new files with git status. Keep .venv, passwords and local configuration off GitHub.
 
-Version 2.2 includes database changes. Use the whole package, including the database scripts and installer.
+Version 2.3 includes database changes. Use the whole package, including the database scripts and installer.
 
 Run these in the project root. The second command requires Node.js.
 

@@ -38,6 +38,7 @@ CREATE TABLE IF NOT EXISTS vehicule (
     etat_administratif ENUM('ACTIF', 'SUSPENDU', 'RETIRE') NOT NULL DEFAULT 'ACTIF',
     km_prochaine_vidange INT NOT NULL CHECK (km_prochaine_vidange >= 0),
     date_prochaine_visite DATE,
+    reparation_requise TINYINT NOT NULL DEFAULT 0 CHECK (reparation_requise IN (0,1)),
     id_modele INT NOT NULL,
     FOREIGN KEY (id_modele)
         REFERENCES modele(id_modele)

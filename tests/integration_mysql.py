@@ -34,7 +34,7 @@ def main():
             cur.execute(f"CREATE DATABASE `{schema}` CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci")
             created=True
             # remove CREATE DATABASE du DDL; le nom est unique et vient d'être créé.
-            for filename in ("Creation du database.sql","03_vues_alertes.sql","02_insert.sql","02_insert.sql"):
+            for filename in ("Creation du database.sql","03_vues_alertes.sql","02_insert.sql","02_insert.sql","04_migration_demo.sql","04_migration_demo.sql"):
                 sql=(ROOT/"database"/filename).read_text(encoding="utf8").replace("agence_location_v2",schema)
                 for stmt in statements(sql):
                     if stmt.startswith("CREATE DATABASE "): continue
@@ -48,6 +48,9 @@ def main():
 
             # Écritures SQL directes : chaque règle est contrôlée par les triggers.
             for sql in (
+                "INSERT INTO client (nom,prenom,cin,telephone,numero_permis,date_obtention_permis,date_expiration_permis) "
+                "VALUES ('Test','Ali','XX123','+212612345678','XX123',CURDATE()-INTERVAL 1 YEAR,CURDATE()+INTERVAL 9 YEAR)",
+                "UPDATE client SET date_obtention_permis=CURDATE()-INTERVAL 1 YEAR WHERE id_client=16",
                 "UPDATE client SET nom='Nom2' WHERE id_client=16",
                 "UPDATE client SET telephone='0612345678' WHERE id_client=16",
                 "UPDATE client SET date_obtention_permis=CURDATE()+INTERVAL 1 DAY WHERE id_client=16",
@@ -104,7 +107,7 @@ def main():
             obs=dict(time=stamp(now),km=car["km"],level=90,outside="Bon état",inside="Propre",notes="")
             change(cur,st,dict(kind="contracts",action="start",id=cid,data=obs));cn.commit()
             # Clôture suivie d'un rollback volontaire, puis réessai.
-            returned=dict(obs,km=car["km"]+550)
+            returned=dict(obs,inside="Bon état",km=car["km"]+550)
             change(cur,snapshot(cur,lock=True),dict(kind="contracts",action="finish",id=cid,data=returned));cn.rollback()
             post=next(x for x in snapshot(cur)["contracts"] if x["id"]==cid)
             check(post["status"]=="En cours" and "number" not in post and "arrival" not in post,"Rollback incomplet")

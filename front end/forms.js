@@ -19,7 +19,8 @@ const labels = {
   last: 'Nom',
   cin: 'CIN',
   license: 'N° de permis',
-  obtained: 'Obtention du permis',
+  obtained: 'Date d’obtention du permis',
+  restored: 'Véhicule remis en bon état ?',
   expires: 'Expiration du permis',
   phone: 'Téléphone',
   email: 'E-mail',
@@ -81,7 +82,16 @@ function phoneField(data) {
     '"><small>15 chiffres maximum avec l’indicatif. Ex. Maroc : 612345678 (sans 0 initial).</small></label>'
 }
 
-function field(k, v) {
+const returnOptions = {
+  outside: ['Bon état', 'Rayure', 'Bosse', 'Vitre cassée', 'Accident', 'Autre dommage'],
+  inside: ['Bon état', 'Tache', 'Siège déchiré', 'Équipement cassé', 'Autre dommage']
+}
+
+function field(k, v, step) {
+  const options = k === 'restored' ? ['Oui', 'Non'] : step === 'arrival' && returnOptions[k]
+  if (options) return '<label>' + labels[k] + '<select required name="' + k +
+    '"><option value="">Choisir…</option>' + options.map(t => '<option>' + esc(t) + '</option>').join('') +
+    '</select></label>'
   const opts = choices(k),
     decimal = ['price', 'cost', 'extra', 'late'].includes(k)
   const type = numeric.includes(k) ? 'number' : ['since', 'visit', 'obtained', 'expires'].includes(k) ? 'date' : [
@@ -98,8 +108,8 @@ function field(k, v) {
       k === 'level' ? 'max="100"' : '') : '') + '>') + '</label>'
 }
 
-function form(title, keys, data, submit, action) {
-  show(title, '<form><div class="grid">' + keys.split(' ').map(k => k === 'phone' ? phoneField(data) : field(k, data[k])).join('') +
+function form(title, keys, data, submit, action, step) {
+  show(title, '<form><div class="grid">' + keys.split(' ').map(k => k === 'phone' ? phoneField(data) : field(k, data[k], step)).join('') +
     '</div><p id="hint"></p><div role="alert"></div><footer>' + btn('close', 'Annuler') +
     '<button class="primary">' + submit + '</button></footer></form>')
   const f = modal.querySelector('form')
@@ -217,12 +227,27 @@ function edit(k, id, preset = {}) {
       const prefix = db.phoneCountries[phoneRegion.value]
       nationalPhone.maxLength = 15 - String(prefix).length
       nationalPhone.setCustomValidity(nationalPhone.value.length > nationalPhone.maxLength ? '15 chiffres maximum avec indicatif.' : '')
-      $('#hint').textContent = obtained.value && expires.value ? permitDatesError({obtained:obtained.value,expires:expires.value}) ||
-        'Location possible à partir du ' + (permitAnniversary(obtained.value) || '—') + ', si le permis est encore valide.' :
-        (old?.needsCorrection ? 'Fiche à régulariser avant toute nouvelle location.' : '')
+      const issue = obtained.value ? permitAgeError(obtained.value) : ''
+      const dateIssue = expires.value && obtained.value && permitDatesError({
+        obtained: obtained.value, expires: expires.value
+      })
+      obtained.setCustomValidity(issue)
+      expires.setCustomValidity(dateIssue && !issue ? dateIssue : '')
+      f.querySelector('button.primary').disabled = !!(issue || dateIssue)
+      $('#hint').textContent = issue || dateIssue || (old?.needsCorrection ?
+        'Vérifiez vos coordonnées et les dates du permis.' : '2 ans de permis requis dès l’inscription.')
     }
     f.oninput = updateClient
     updateClient()
+  }
+  if (k === 'cars' && old) {
+    const locked = runningFor(old.id)
+    f.elements.km.readOnly = locked
+    f.elements.oil.readOnly = true
+    f.elements.visit.readOnly = true
+    f.querySelector('#hint').textContent =
+      (locked ? 'Compteur verrouillé pendant l’opération. ' : '') +
+      'Les échéances sont mises à jour à la clôture de la vidange ou de la visite technique.'
   }
   if (!['contracts', 'maintenance'].includes(k)) return
   const {
@@ -244,7 +269,6 @@ function edit(k, id, preset = {}) {
     const selected = car.value
     if (car.selectedOptions[0]?.disabled || !selected) car.selectedIndex = [...car.options].findIndex(opt =>
       !opt.disabled && (preferred == null || Number(opt.value) === preferred))
-    if (car.selectedIndex === -1) car.selectedIndex = [...car.options].findIndex(opt => !opt.disabled)
     if (price && car.value && (selected !== car.value || e?.target === car)) price.value = model(get('cars',
       car.value)).price
     const permitIssue = k === 'contracts' && valid ? permitError(get('clients', f.elements.client.value), start.value, finish.value) : ''
@@ -305,7 +329,12 @@ function view(k, id) {
   }
   if (!x.status || x.status.startsWith('Planif')) actions += btn('edit ' + k + ' ' + id, 'Modifier')
   if (!x.status) actions += btn('delete ' + k + ' ' + id, 'Supprimer', 'danger')
-  if (k === 'cars' && x.admin === 'Actif') actions += btn('book ' + id, 'Créer un contrat', 'primary')
+  if (k === 'cars' && x.repair) {
+    body += '<p role="alert">Location bloquée jusqu’à la remise en bon état.</p>'
+    const repair = db.maintenance.find(m => m.car === id && m.type === 'Réparation' && active(m))
+    if (repair) actions += btn('view maintenance ' + repair.id, 'Voir la réparation', 'primary')
+    else if (x.admin === 'Actif') actions += btn('service ' + id + ' Réparation', 'Planifier la réparation', 'primary')
+  } else if (k === 'cars' && x.admin === 'Actif') actions += btn('book ' + id, 'Créer un contrat', 'primary')
   if (k === 'clients') actions += btn('rent ' + id, 'Créer un contrat', 'primary')
   if (k === 'contracts') {
     actions += btn('print', 'Imprimer')
@@ -316,8 +345,12 @@ function view(k, id) {
   }
   if (x.actualStart) body += details('actualStart', x)
   if (x.actual) body += details(fields.done, x)
-  if (x.status?.startsWith('Planif')) actions += btn('cancel ' + k + ' ' + id, 'Annuler') + btn('start ' +
-    k + ' ' + id, k === 'contracts' ? 'État de départ' : 'Démarrer', 'primary')
+  if (x.status?.startsWith('Planif')) {
+    actions += btn('cancel ' + k + ' ' + id, 'Annuler')
+    if (!expiredPlan(x)) actions += btn('start ' + k + ' ' + id,
+      k === 'contracts' ? 'État de départ' : 'Démarrer', 'primary')
+    else if (!conflictInfo) body += '<p role="alert">Période expirée. Replanifiez ou annulez.</p>'
+  }
   if (x.status === 'En cours') actions += btn('finish ' + k + ' ' + id, k === 'contracts' ?
     'État de retour' : 'Terminer', 'primary')
   show(title, body + '<footer>' + actions + '</footer>')
@@ -326,7 +359,8 @@ function view(k, id) {
 function processStep(k, id, start) {
   const x = get(k, id),
     c = carOf(x)
-  if (start && [...db.contracts, ...db.maintenance].some(y => y.car === x.car && y.status === 'En cours'))
+  if (start && expiredPlan(x)) return show('Période expirée', 'Replanifiez ou annulez cette opération.')
+  if (start && runningFor(x.car))
     return show('Véhicule occupé', 'Terminez d’abord l’opération en cours.')
   if (start && k === 'contracts' && (db.conflicts || []).some(y => y.kind === k && y.id === id))
     return show('Contrat à régulariser', esc((db.conflicts || []).find(y => y.kind === k && y.id === id).reason));
@@ -337,8 +371,8 @@ function processStep(k, id, start) {
   }
   const step = k === 'maintenance' ? 'done' : start ? 'departure' : 'arrival'
   const more = step === 'done' ? (x.type.toLowerCase() === 'vidange' ? ' oil' : x.type.toLowerCase() ===
-    'visite technique' ? ' visit' : '') : ''
-  form({
+    'visite technique' ? ' visit' : x.type === 'Réparation' && c.repair ? ' restored' : '') : ''
+  const inspectionForm = form({
     departure: 'État des lieux de départ',
     arrival: 'État des lieux de retour',
     done: 'Fin de maintenance'
@@ -359,7 +393,17 @@ function processStep(k, id, start) {
     } else if (start && (v.time < x.start || v.time >= x.finish)) return 'Le départ doit se situer dans la période prévue.'
     else if (!start && v.time < x.departure.time) return 'Retour antérieur au départ.'
     return commit(start ? 'start' : 'finish', k, id, v, step === 'arrival' ? 'invoices' : k)
-  })
+  }, step)
+  if (step === 'arrival') {
+    const hint = inspectionForm.querySelector('#hint')
+    inspectionForm.onchange = () => {
+      const values = ['inside', 'outside'].map(key => inspectionForm.elements[key].value)
+      hint.textContent = values.some(t => t && t !== 'Bon état')
+        ? 'Véhicule immobilisé après facturation. Planifiez une réparation depuis les alertes.'
+        : 'Vérifiez l’intérieur et l’extérieur avant de clôturer.'
+    }
+    inspectionForm.onchange()
+  }
 }
 document.addEventListener('click', async e => {
   const a = e.target.closest('[data-do]')?.dataset.do

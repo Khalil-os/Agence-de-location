@@ -36,3 +36,11 @@ assert.ok(permitError({...p,obtained:null},'2026-12-24T09:00','2027-01-10T23:59'
 assert.equal(totalMoney([{bill:{total:0.1}},{bill:{total:0.2}}]),0.3);
 `,ctx);
 console.log('PASS : assertions JavaScript (disponibilité, entretien, montants et permis).');
+vm.runInContext(`
+assert.match(permitDatesError(p,'2026-12-23'), /2 ans/);
+assert.equal(permitDatesError(p,'2026-12-24'),'');
+assert.ok(permitAgeError('2024-02-29','2026-02-27'));
+assert.equal(permitAgeError('2024-02-29','2026-02-28'),'');
+assert.ok(permitAgeError('', '2026-12-24'));
+`,ctx);
+console.log('PASS : inscription et seuil de deux ans.');

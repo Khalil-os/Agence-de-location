@@ -129,7 +129,7 @@ const personOf = x => esc(person(get('clients', x.client)))
 const carOf = x => get('cars', x.car)
 const badge = t => '<span class="tag ' + tone(t) + '">' + esc(t) + '</span>'
 const tone = t => ['Disponible', 'Disponible sur la période', 'Payée', 'Terminée'].includes(t) ? 'green' : ['En cours', 'En location']
-  .includes(t) ? 'blue' : t.startsWith('Planifi') ? 'purple' : ['Maintenance', 'Non payée', 'Entretien requis'].includes(t) ?
+  .includes(t) ? 'blue' : t.startsWith('Planifi') ? 'purple' : ['Maintenance', 'Non payée', 'Entretien requis', 'Réparation requise'].includes(t) ?
   'orange' : 'gray'
 const empty = '<p class="empty">Aucun résultat</p>'
 const invoices = () => db.contracts.filter(x => x.number)
@@ -198,7 +198,7 @@ function schedule() {
     ...x,
     start: x.departure?.time || x.actualStart || x.start,
     finish: x.status === 'En cours' && x.finish < now() ? now() : x.actual || x.arrival?.time || x.finish
-  })).filter(x => !x.status.startsWith('Annul') && x.start < last && x.finish > first + 'T00:00')
+  })).filter(x => !x.status.startsWith('Annul') && !expiredPlan(x) && x.start < last && x.finish > first + 'T00:00')
 
   function pos(d) {
     return Math.max(0, Math.min(7, (Date.parse(d + 'Z') - Date.parse(first + 'T00:00Z')) / 86400000)) *
@@ -238,7 +238,7 @@ function settings() {
 function toolbar() {
   if (page === 'alerts') return ''
   let options = {
-    cars: ['Disponible', 'En location', 'Maintenance', 'Entretien requis', 'Suspendu', 'Retiré'],
+    cars: ['Disponible', 'Réservé', 'En location', 'Maintenance prévue', 'Maintenance', 'Entretien requis', 'Réparation requise', 'Suspendu', 'Retiré'],
     contracts: ['Planifié', 'En cours', 'Clôturé', 'Annulé'],
     maintenance: ['Planifiée', 'En cours', 'Terminée', 'Annulée'],
     invoices: ['Payée', 'Non payée']
@@ -273,12 +273,26 @@ function row(k, x) {
   }
 }
 
+// Le titre est parfois du HTML. Chercher uniquement dans les données affichées.
+function searchTitle(k, x) {
+  switch (k) {
+    case 'clients': return person(x)
+    case 'models': return x.brand + ' ' + x.model
+    case 'invoices': return x.number
+    default: {
+      const c = k === 'cars' ? x : carOf(x)
+      return vehicle(c) + ' ' + c.plate
+    }
+  }
+}
+
 function rows(k, q = '', status = '') {
+  const needle = q.trim().toLowerCase()
   return (k === 'invoices' ? invoices() : db[k]).map(x => {
     if (k === 'cars' && from && until && (x.admin !== 'Actif' || conflict(x.id, from, until))) return ''
     const [title, cells, s] = row(k, x)
-    if (status && s !== status || ![title, ...cells, s].join(' ').toLowerCase().includes(esc(q.trim()
-        .toLowerCase()))) return ''
+    if (status && s !== status) return ''
+    if (needle && ![searchTitle(k, x), ...cells, s].join(' ').toLowerCase().includes(needle)) return ''
     return btn('view ' + k + ' ' + x.id, '<div class="lead">' + title + '</div>' + cells.map(v =>
       '<span>' + esc(v) + '</span>').join('') + (s ? badge(s) : '') + icon('right'), 'row')
   }).join('')

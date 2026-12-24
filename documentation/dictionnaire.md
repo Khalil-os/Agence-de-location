@@ -46,6 +46,7 @@ Types physiques MySQL, signification métier et contraintes de colonnes. Les ré
 | `etat_administratif` | Activation, suspension ou retrait | `ENUM('ACTIF', 'SUSPENDU', 'RETIRE')` | NOT NULL DEFAULT 'ACTIF' |
 | `km_prochaine_vidange` | Seuil kilométrique de vidange, km | `INT` | NOT NULL CHECK (km_prochaine_vidange >= 0) |
 | `date_prochaine_visite` | Échéance de la visite technique | `DATE` | Facultatif |
+| `reparation_requise` | Remise en état exigée avant nouvelle location | `TINYINT` | NOT NULL DEFAULT 0 CHECK (reparation_requise IN (0,1)) |
 | `id_modele` | Identifiant du modèle (ou référence au modèle) | `INT` | FK · NOT NULL |
 
 - FK `id_modele` → `modele.id_modele`, ON DELETE RESTRICT / ON UPDATE RESTRICT.

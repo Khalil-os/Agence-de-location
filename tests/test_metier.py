@@ -13,7 +13,7 @@ def stamp(x): return x.isoformat(timespec="minutes")
 
 def fixture():
     now = datetime.now().replace(second=0, microsecond=0)
-    car = dict(id=1, mid=1, admin="Actif", km=10000, oil=20000,
+    car = dict(id=1, mid=1, admin="Actif", since="2020-01-01", km=10000, oil=20000,
                visit=(now.date()+timedelta(days=90)).isoformat(), plate="TEST-1")
     client = dict(id=1, obtained=(now.date()-timedelta(days=1800)).isoformat(), expires=(now.date()+timedelta(days=120)).isoformat(),
                   first="Ray", last="Test", cin="TEST", phone="+212600000000")
@@ -124,7 +124,7 @@ class Rules(unittest.TestCase):
         today=date(2026,12,24)
         obtained=date(2024,12,24)
         expires=date(2027,1,10)
-        self.assertIsNone(permit_dates(today,expires,today))
+        self.assertIsNotNone(permit_dates(today,expires,today))
         self.assertIsNotNone(permit_dates(date(2026,12,25),expires,today))
         self.assertIsNotNone(permit_dates(obtained,obtained,today))
         self.assertIsNotNone(permit_dates(obtained,date(2024,12,23),today))
@@ -144,7 +144,7 @@ class Rules(unittest.TestCase):
         self.assertIn("2 ans",m.planning_conflicts(self.state,self.now)[0]["reason"])
         with self.assertRaisesRegex(m.Invalid,"2 ans"):
             m.inspect_car(cur,self.state,x,self.car,True,dict(time=stamp(self.now),km=self.car["km"],
-                level=100,outside="OK",inside="OK",notes=""))
+                level=100,outside="Bon état",inside="Bon état",notes=""))
         self.assertFalse(cur.calls)
 
     def test_legacy_return_allowed(self):
@@ -154,7 +154,7 @@ class Rules(unittest.TestCase):
         self.state["contracts"]=[x]
         cur=Cursor()
         m.inspect_car(cur,self.state,x,self.car,False,dict(time=stamp(self.now),km=10550,
-                      level=80,outside="OK",inside="OK",notes=""))
+                      level=80,outside="Bon état",inside="Bon état",notes=""))
         self.assertIn("CLOTURE",cur.calls[-1][1])
 
     def test_maintenance_enum(self):
@@ -187,7 +187,7 @@ class Rules(unittest.TestCase):
         self.state["contracts"]=[x,contract(self.now,"Planifié",-1,48,2)]
         cur=Cursor()
         m.change(cur,self.state,{"action":"finish","kind":"contracts","id":1,"data":
-            {"time":stamp(self.now),"km":10550,"level":80,"outside":"OK","inside":"OK","notes":""}})
+            {"time":stamp(self.now),"km":10550,"level":80,"outside":"Bon état","inside":"Bon état","notes":""}})
         self.assertEqual(len(cur.calls),6)
         self.assertIn("INSERT INTO etat_des_lieux",cur.calls[0][0])
         self.assertIn("INSERT INTO facture",cur.calls[3][0])

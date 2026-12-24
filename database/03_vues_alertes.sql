@@ -3,7 +3,7 @@ SET NAMES utf8mb4;
 
 CREATE OR REPLACE VIEW motora_parc AS
 SELECT v.id_vehicule, v.immatriculation, m.marque, m.nom_modele, m.categorie,
-       m.tarif_journalier, v.kilometrage_actuel, v.etat_administratif,
+       m.tarif_journalier, v.kilometrage_actuel, v.etat_administratif, v.reparation_requise,
        v.km_prochaine_vidange - v.kilometrage_actuel AS km_avant_vidange,
        DATEDIFF(v.date_prochaine_visite, CURDATE()) AS jours_avant_visite
 FROM vehicule v JOIN modele m USING (id_modele);
@@ -81,6 +81,9 @@ BEGIN
         OR NEW.date_expiration_permis <= NEW.date_obtention_permis THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Dates du permis invalides';
     END IF;
+    IF DATE_ADD(NEW.date_obtention_permis, INTERVAL 2 YEAR) > CURDATE() THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Inscription refusee : 2 ans de permis requis';
+    END IF;
 END$$
 
 CREATE TRIGGER motora_client_update
@@ -96,6 +99,9 @@ BEGIN
     IF NEW.date_obtention_permis IS NULL OR NEW.date_obtention_permis > CURDATE()
         OR NEW.date_expiration_permis <= NEW.date_obtention_permis THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Dates du permis invalides';
+    END IF;
+    IF DATE_ADD(NEW.date_obtention_permis, INTERVAL 2 YEAR) > CURDATE() THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Inscription refusee : 2 ans de permis requis';
     END IF;
     SELECT COUNT(*) INTO invalides FROM contrat
         WHERE id_client=OLD.id_client AND statut IN ('PLANIFIE','EN_COURS')
@@ -123,6 +129,7 @@ BEGIN
         IF NOT profil_valide OR permis_obtention IS NULL OR permis_expiration IS NULL
             OR permis_obtention > CURDATE() OR permis_expiration <= permis_obtention
             OR DATE_ADD(permis_obtention, INTERVAL 2 YEAR) IS NULL
+            OR DATE_ADD(permis_obtention, INTERVAL 2 YEAR) > CURDATE()
             OR DATE_ADD(permis_obtention, INTERVAL 2 YEAR) > DATE(NEW.date_debut_prevue)
             OR permis_expiration < DATE(NEW.date_fin_prevue) THEN
             SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Client ou permis incompatible avec la periode de location';
@@ -147,6 +154,7 @@ BEGIN
         IF NOT profil_valide OR permis_obtention IS NULL OR permis_expiration IS NULL
             OR permis_obtention > CURDATE() OR permis_expiration <= permis_obtention
             OR DATE_ADD(permis_obtention, INTERVAL 2 YEAR) IS NULL
+            OR DATE_ADD(permis_obtention, INTERVAL 2 YEAR) > CURDATE()
             OR DATE_ADD(permis_obtention, INTERVAL 2 YEAR) > DATE(NEW.date_debut_prevue)
             OR permis_expiration < DATE(NEW.date_fin_prevue) THEN
             SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Client ou permis incompatible avec la periode de location';

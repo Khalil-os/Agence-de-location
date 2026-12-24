@@ -1,6 +1,16 @@
-# Motora v2 — Agence de location de véhicules
+# Motora v2.3 — Agence de location de véhicules
 
-**Projet n°2 — Systèmes d'information (Merise) et bases de données.** Version révisée de l'application originale. Interface, identité visuelle, Flask/Waitress, JavaScript et MySQL conservés. 9 entités métier, 86 colonnes physiques dont une générée, 3 vues et 8 déclencheurs.
+**Projet n°2 — Systèmes d'information (Merise) et bases de données.** Version révisée de l'application originale. Interface, identité visuelle, Flask/Waitress, JavaScript et MySQL conservés. 9 entités métier, 87 colonnes physiques dont une générée, 3 vues et 8 déclencheurs.
+
+## Mise à jour depuis une installation existante
+
+1. Arrêter le serveur, sauvegarder la base et extraire le projet dans un nouveau dossier.
+2. Exécuter **Mise-a-jour-Motora.cmd** une fois avec le compte MySQL d’installation. Le script met à jour les déclencheurs, ajoute les colonnes manquantes et applique `database/04_migration_demo.sql`. Il démarre ensuite Motora. Les lancements suivants utilisent **Lancer Motora.cmd**.
+3. Vérifier les anciennes fiches dans **Clients**. Aucune suppression automatique. Une date inconnue pour un client réel reste à renseigner à partir du permis original.
+
+Seules les anciennes identités de démonstration correspondant aux identifiants, noms, téléphones et adresses électroniques de référence sont normalisées automatiquement. Les permis fictifs sans date reçoivent le 01/01/2015. Les retours fictifs marqués « Propre » avec extérieur en bon état sont harmonisés en « Bon état ». Vérifier manuellement les anciens dommages en texte libre.
+
+La règle des deux ans s’applique le jour de l’inscription, même pour une réservation future. Un permis obtenu le 24/12/2024 permet de créer la fiche dès le 24/12/2026. La date d’expiration reste indépendante. Tout dommage au retour bloque les locations jusqu’à la clôture d’une réparation avec confirmation de remise en état.
 
 ## Démarrage sous Windows
 
@@ -33,7 +43,7 @@ Arrêter Motora, puis sauvegarder la base (voir plus bas). Depuis la racine du p
 
 Le lanceur met à jour les dépendances du venv, ajoute date_obtention_permis si nécessaire et installe les déclencheurs. Aucune suppression des clients ou contrats. La date reste inconnue (NULL) sur les anciennes fiches et les anciens noms/téléphones sont conservés sans troncature ; les corriger manuellement. Les anciennes largeurs SQL sont conservées mais les triggers contrôlent les nouvelles écritures. Une fiche non conforme est signalée et ne permet ni nouvelle réservation ni départ. Replanifier ou annuler un contrat planifié incompatible avant régularisation ; un retour réel et sa facturation restent possibles. Utiliser le compte MySQL d'installation, puis reprendre le compte applicatif à privilèges limités. En cas d'échec de la migration, ne pas démarrer Motora avant correction.
 
-Téléphone : sélection du pays/indicatif puis numéro national sans préfixe de sortie. phonenumbers valide le plan de numérotation de 245 régions ; il ne vérifie pas l'attribution réelle de la ligne. Stockage E.164 : +212612345678, 15 chiffres maximum hors signe +. Le numéro international seul est conservé, y compris pour les pays partageant un indicatif. Nom/prénom : 1 à 20 lettres Unicode sans espaces, traits d'union, apostrophes ni chiffres. Obtention au plus tard aujourd'hui ; expiration strictement après obtention ; début au moins deux années calendaires après obtention ; fin au plus tard le jour d'expiration inclus. Le 29 février + 2 ans donne le 28 février de l'année cible non bissextile. Le contrôle SQL couvre les dates, les noms, les indicatifs et la structure du numéro ; le serveur contrôle en plus le plan national.
+Téléphone : sélection du pays/indicatif puis numéro national sans préfixe de sortie. phonenumbers valide le plan de numérotation de 245 régions ; il ne vérifie pas l'attribution réelle de la ligne. Stockage E.164 : +212612345678, 15 chiffres maximum hors signe +. Le numéro international seul est conservé, y compris pour les pays partageant un indicatif. Nom/prénom : 1 à 20 lettres Unicode sans espaces, traits d'union, apostrophes ni chiffres. Deux années de permis révolues dès la création ou la modification de la fiche ; expiration strictement après obtention ; début au moins deux années calendaires après obtention ; fin au plus tard le jour d'expiration inclus. Le 29 février + 2 ans donne le 28 février de l'année cible non bissextile. Le contrôle SQL couvre les dates, les noms, les indicatifs et la structure du numéro ; le serveur contrôle en plus le plan national.
 
 ## Configuration à privilégèges limités
 

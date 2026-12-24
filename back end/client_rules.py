@@ -37,6 +37,10 @@ def permit_dates(obtained, expires, today=None):
         return "La date d’obtention du permis ne peut pas être future."
     if expires is None or expires <= obtained:
         return "L’expiration du permis doit être strictement postérieure à son obtention."
+    eligible = two_years_after(obtained)
+    if eligible is None or eligible > today:
+        when = eligible.strftime("%d/%m/%Y") if eligible else "date invalide"
+        return f"Deux ans de permis requis (2 ans révolus). Inscription possible le {when}."
     return None
 
 def two_years_after(value):

@@ -43,6 +43,10 @@ def install(demo=False):
         if not cur.fetchone():
             cur.execute("ALTER TABLE client ADD COLUMN date_obtention_permis DATE NULL AFTER numero_permis")
             print("Migration clients : renseignez les dates d’obtention des anciennes fiches.")
+        cur.execute("SHOW COLUMNS FROM vehicule WHERE Field='reparation_requise'")
+        if not cur.fetchall():
+            cur.execute("ALTER TABLE vehicule ADD COLUMN reparation_requise TINYINT NOT NULL "
+                        "DEFAULT 0 CHECK (reparation_requise IN (0,1)) AFTER date_prochaine_visite")
         # Exécuter uniquement en mode installation, serveur arrêté.
         execute_file(cur, BASE / "03_vues_alertes.sql")
         cur.execute("SHOW TRIGGERS")
@@ -51,6 +55,10 @@ def install(demo=False):
                     "motora_client_update", "motora_contrat_insert"}
         if not expected <= {row[0] for row in cur.fetchall()}:
             raise RuntimeError("Déclencheurs incomplets; relancez l'installation avec les droits TRIGGER.")
+        execute_file(cur, BASE / "04_migration_demo.sql")
+        cur.execute("SELECT COUNT(*) FROM client WHERE date_obtention_permis IS NULL "
+                    "OR DATE_ADD(date_obtention_permis, INTERVAL 2 YEAR) > CURDATE()")
+        print("Permis à vérifier ou de moins de deux ans :", cur.fetchone()[0])
         if demo:
             execute_file(cur, BASE / "02_insert.sql")
             cur.execute("SELECT @vide")
@@ -69,6 +77,8 @@ def install(demo=False):
 def verify(cn):
     """Contrôle des objets sans écriture, utilisable avec le compte applicatif."""
     with cn.cursor() as cur:
+        cur.execute("SELECT reparation_requise FROM vehicule LIMIT 0")
+        cur.fetchall()
         cur.execute("SELECT date_obtention_permis FROM client LIMIT 0")
         cur.fetchall()
         cur.execute("SELECT id_facture,date_paiement,montant_location FROM facture LIMIT 0")
