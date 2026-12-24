@@ -21,19 +21,19 @@ const notes=[
  'Notre sujet est le deuxième projet du module Merise et bases de données. Dans une agence, on doit savoir quelle voiture peut sortir et combien le client doit payer à son retour. Nous allons suivre ces deux décisions depuis le modèle de données jusqu’à l’application.',
  'Un client demande une voiture pour vendredi. L’agent vérifie le planning et l’entretien, puis consulte le dossier du client. Il doit aussi pouvoir justifier les frais après le retour. Les captures présentent l’interface de référence fournie avec Motora.',
  'Les véhicules 01 et 09 viennent du jeu de démonstration. Ils partagent le modèle 1 et le même tarif catalogue. Si le premier part à l’atelier, le second peut rester disponible. C’est pourquoi un contrat référence un véhicule précis.',
- 'Chaque colonne correspond à une journée de 9 h à 9 h le lendemain. Le cadre rouge représente la demande. Le vendredi à 9 h, la Clio termine sa location et peut repartir si le retour a bien eu lieu. |Essayez mercredi puis vendredi. Deux périodes se chevauchent si le nouveau début précède la fin existante et si la nouvelle fin dépasse le début existant. Le serveur vérifie aussi les autres causes de blocage.',
- 'Le cahier des charges demande de gérer les disponibilités. Notre projet ajoute des choix métier, dont deux ans de permis et un blocage en cas de dommage. Si la date de visite manque, l’agent doit la vérifier. Le programme ne bloque pas la location pour ce seul motif. |Le bouton donne accès aux règles RG01 à RG30. Les fiches sans lien peuvent être supprimées. Les contrats et interventions planifiés sont annulés pour conserver leur historique.',
- 'Recherchez « tarif » dans le dictionnaire. Le prix catalogue peut évoluer, tandis que le prix accepté au départ reste celui du contrat. Le dictionnaire recense les types, contraintes, unités et définitions. Une colonne technique générée figure parmi les 87 colonnes.',
+ 'Dans cette simulation, mercredi à 9 h représente aujourd’hui. Lundi et mardi sont passés : impossible de sélectionner mardi, même si le retour serait futur. Sélectionnez mercredi puis vendredi et comparez « Même jour » (9 h–18 h) et « 48 h ». Le vendredi à 9 h, la Clio peut repartir si son retour a bien eu lieu. |RG07 exige que le jour de début soit au moins aujourd’hui, que la fin soit strictement après le début et que la fin soit future. Le planning réel propose 9 h–18 h ou un créneau libre et ajuste l’heure de départ aujourd’hui. La date passée est désactivée dans le formulaire, le backend et les triggers INSERT/UPDATE. L’intervalle [début, fin[ permet des périodes contiguës. Les anciens contrats restent visibles. La maintenance n’est pas concernée par la nouvelle interdiction.',
+ 'RG07 existait pour l’ordre des dates, une fin future et les périodes contiguës. Le complément publié le 24 décembre impose DATE(début) ≥ date du jour. Ce changement renforce la règle métier sans modifier le MCD ni le MLD. |Pour RG09 : obtention ≤ aujourd’hui ; expiration > obtention ; obtention + 2 années calendaires ≤ aujourd’hui dès l’inscription ou la modification, puis ≤ jour de début ; expiration ≥ jour de fin (inclus). Le 29 février est ramené au 28 si nécessaire. RG27/28 : lettres Unicode uniquement, téléphone E.164 (+ et 15 chiffres maximum) et numéro national validé par phonenumbers. Les anciennes fiches invalides doivent être régularisées avant réservation ou départ. Les retours et annulations restent possibles. |RG30 : le véhicule endommagé est indisponible jusqu’à la clôture d’une réparation avec remise en état confirmée. Si la date de visite manque, l’agent doit la vérifier. Le programme ne bloque pas la location pour ce seul motif.',
+ 'Recherchez « date_debut_prevue », « date_obtention_permis », « telephone » et « tarif » dans le dictionnaire. Les contraintes RG07 et RG09 sont indiquées dans les annexes, avec les types issus du MPD. Le prix catalogue évolue, tandis que le prix accepté au départ reste celui du contrat. Une colonne technique générée figure parmi les 87 colonnes. Les 9 tables et les cardinalités restent inchangées.',
  'Les rectangles sont des entités et les ovales des associations. Lisez les nombres près de chaque entité comme un minimum et un maximum. Un client peut souscrire plusieurs contrats ou aucun. Chaque contrat dépend d’un seul client. |Le contrat ne possède pas encore de facture au départ. À la clôture, la facture est obligatoire. Le MCD complet contient les attributs métier et exclut les clés étrangères.',
  'Chaque entité devient une relation. Du côté 1,1, le contrat reçoit les identifiants du client et du véhicule. La facture reçoit la clé du contrat avec une contrainte d’unicité. |Les clés étrangères du schéma abrégé sont reliées à leur clé primaire. Ouvrez le MLD complet pour retrouver les neuf relations et tous leurs attributs logiques.',
- 'Le MPD traduit les relations en types et contraintes MySQL. Dans ETAT_DES_LIEUX, le couple contrat et type est unique. Comme il existe seulement deux types, un contrat ne peut avoir plus de deux relevés. |Les clés étrangères utilisent RESTRICT. Dans ALERTE, la valeur générée vaut 1 pour une alerte ouverte et NULL après résolution. Une clé unique évite deux alertes ouvertes du même type pour une voiture.',
+ 'Le CHECK du CONTRAT impose date_fin_prevue > date_debut_prevue. La comparaison avec CURDATE() est dans les deux triggers motora_contrat_insert et motora_contrat_guard : une ligne PLANIFIE ne peut commencer avant le jour courant. La règle s’applique à INSERT et UPDATE, sans bloquer l’enregistrement d’un retour historique. Les contrôles de permis et de cohérence client restent en place. |Dans ETAT_DES_LIEUX, le couple contrat et type est unique. Dans ALERTE, la valeur générée vaut 1 pour une alerte ouverte et NULL après résolution. Les clés étrangères utilisent RESTRICT. Le correctif RG07 ne crée ni table ni attribut ni déclencheur supplémentaire.',
  'Faites varier le compteur de 24 490 à 24 500 km. Une alerte apparaît à 500 km du seuil. À 25 000 km, une nouvelle location est bloquée. Passez à la visite technique et comparez 16 et 15 jours. Un retour prévu après l’échéance bloque la réservation. |Deux déclencheurs d’alerte réagissent aux écritures dans VEHICULE. Les six autres contrôlent le véhicule, la facture, le client et le contrat. L’agent planifie, démarre puis termine l’entretien avec un coût et un compteur. Pour la vidange ou la visite, il indique la prochaine échéance.',
- 'L’opérateur se connecte avec un compte local Motora distinct du compte MySQL. Le navigateur demande les disponibilités par GET /api/availability. Les écritures utilisent POST /api/change. Le navigateur ne se connecte jamais directement à MySQL. |L’application couvre une agence et un compte opérateur local. Un déploiement partagé demanderait des comptes individuels et des droits par rôle.',
+ 'L’opérateur utilise un compte Motora distinct du compte MySQL. Scrypt protège le mot de passe du site. La configuration MySQL est chiffrée via Windows DPAPI. Les requêtes POST vérifient notamment le format JSON, l’origine et l’en-tête X-Motora. La session est obligatoire pour les API métier. Le navigateur ne se connecte jamais directement à MySQL. |Dans metier.py, record() transmet les valeurs séparément via les paramètres %s. TABLE et COLUMNS déterminent les noms SQL : aucune donnée utilisateur ne devient une instruction. Les appels d’exécution SQL de la version précédente, identiques à ceux de ce commit, ont été revus statiquement. Il reste à tester sur une vraie instance MySQL ; aucune garantie absolue de sécurité. |Le lanceur crée .venv et installe les dépendances de requirements.txt. Pas de fichier .env requis : DPAPI conserve la configuration hors du dépôt. Utiliser un compte MySQL dédié, sans privilèges d’administration en fonctionnement courant. Lancer Motora Demo charge le jeu fictif sur une base vide ; Lancer Motora démarre sans ce peuplement. La mise à jour des triggers nécessite Mise-a-jour-Motora.cmd avec le compte d’installation.',
  'Il s’agit d’un exemple chiffré. Le contrat peut passer de planifié à annulé, ou de planifié à en cours puis clôturé. Au retour, la différence entre les deux compteurs donne 550 km. Un dépassement de 50 km est donc facturable. |Si le retour révèle un dommage intérieur ou extérieur, l’agent doit clôturer une réparation et confirmer la remise en état avant toute nouvelle location.',
  'Les 48 heures prévues donnent deux jours facturés, même si le client revient plus tôt. Le contrat autorise 500 km. Les 50 km en plus coûtent 100 MAD à 2 MAD par kilomètre. Trois heures de retard entament une tranche de 24 heures à 100 MAD. |Faites passer le retard de 24 à 25 h. Le nombre de tranches passe de une à deux. Le bouton de réinitialisation rétablit le cas de 600 MAD testé dans test_metier.py.',
  'Les pénalités sont écrites seulement si un dépassement existe. Cliquez sur « Simuler un échec ». Si l’écriture de la facture échoue, le retour et les pénalités de cette tentative sont annulés et le contrat reste en cours. On évite une clôture incomplète. |Le verrou ordonne les écritures et le jeton de version protège contre les formulaires obsolètes. Cette animation illustre le mécanisme sans écrire dans la base.',
  'La vue motora_factures additionne la location et les deux pénalités. Les montants et l’identité affichée restent figés lors de l’émission. Le règlement est intégral et unique. Il enregistre une date, sans déclencher d’opération bancaire. |Les trois vues peuvent être consultées en cliquant sur leur nom. Le tableau de bord affiche aussi les retours et les alertes.',
- 'Le script 02_insert.sql contient 18 contrats clôturés, 7 en cours et 4 planifiés. Les états des lieux se recoupent donc avec les statuts. Les 18 retours donnent lieu à 18 factures de démonstration. |Les 57 tests unitaires Python et le fichier test_frontend.js ont été exécutés pour préparer cette présentation. Ce contrôle ne constitue pas un essai de bout en bout sur le serveur MySQL.',
+ 'Le script 02_insert.sql contient 18 contrats clôturés, 7 en cours et 4 planifiés. Les 18 retours donnent lieu à 18 factures de démonstration. |62 tests unitaires Python ont réussi le 24 décembre sur les fichiers backend, SQL et tests identiques à ceux du commit 3ae19c7. Les suites test_frontend.js et test_planning_form.js ont été réexécutées sur ce commit. Les tests couvrent le refus d’un début passé malgré une fin future, les cases passées désactivées et la location aujourd’hui. Les 10 contrôles anti-injection antérieurs reposent sur un curseur simulé. Les tests MySQL d’intégration et navigateur de l’application restent à exécuter sur l’installation cible.',
  'Le modèle distingue la voiture physique du modèle commercial. Le planning évite les conflits, les relevés justifient les frais et le suivi de maintenance conditionne la prochaine location. |Pour les questions, ouvrez le sommaire ou les annexes. Parmi les évolutions possibles figurent des comptes nominatifs, des droits par rôle et une gestion multiagence.'
 ];
 function drawConcept(){
@@ -78,20 +78,33 @@ function drawLogic(){
  });
  box.insertAdjacentHTML('afterbegin','<svg width="100%" height="100%" aria-hidden="true"><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#ff6569"/></marker></defs>'+wires.join('')+'</svg>');
 }
+// Simulation pédagogique : mercredi 9 h = J. Chaque colonne dure 24 h.
+const TODAY=2;
+let selectedDay=4, duration=2;
 function timeline(day){
- $('.schedule').style.setProperty('--start',day);
+ if(!Number.isInteger(day)||day<TODAY||day>5) return false;
+ selectedDay=day;
+ const schedule=$('.schedule');
+ schedule.style.setProperty('--start',day);
+ schedule.style.setProperty('--duration',duration);
  const days=['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche','Lundi'];
- $('#dates').textContent=days[day]+' → '+days[day+2].toLowerCase();
- $$('[data-day]').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.day)===day));
+ $('#dates').textContent=duration===2?days[day]+' → '+days[day+2].toLowerCase():days[day]+' (même jour)';
+ $('#schedule-hours').textContent=duration===2?'9 h → 9 h · 2 jours facturés':'9 h → 18 h · 1 jour facturé';
+ $$('[data-day]').forEach(b=>{
+  b.disabled=Number(b.dataset.day)<TODAY;
+  b.setAttribute('aria-pressed',String(Number(b.dataset.day)===day));
+ });
+ $$('[data-duration]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.duration)===duration)));
  const available=[];
  for(const bar of $$('.track b')){
-  const overlap=day<Number(bar.style.getPropertyValue('--b')) && day+2>Number(bar.style.getPropertyValue('--a'));
+  const overlap=day<Number(bar.style.getPropertyValue('--b')) && day+duration>Number(bar.style.getPropertyValue('--a'));
   const report=bar.parentElement.nextElementSibling;
   report.textContent=overlap?'Indisponible':'Disponible';
   report.classList.toggle('busy',overlap);
   if(!overlap)available.push(bar.parentElement.previousElementSibling.textContent);
  }
  $('#free').textContent=available.length?'Véhicule'+(available.length>1?'s disponibles':' disponible')+' sur cette période  ·  '+available.join(' et '):'Aucune voiture disponible sur toute la période.';
+ return true;
 }
 function fillRange(range){
  range.style.setProperty('--fill-slider',100*(range.valueAsNumber-Number(range.min))/(Number(range.max)-Number(range.min))+'%');
@@ -161,6 +174,7 @@ $('#txchange').onclick=()=>{
 for(const range of $$('.bill input'))range.oninput=invoice;
 $('#oil').oninput=oil;
 $$('[data-day]').forEach(b=>b.onclick=()=>timeline(Number(b.dataset.day)));
+$$('[data-duration]').forEach(b=>b.onclick=()=>{duration=Number(b.dataset.duration);timeline(selectedDay);});
 drawConcept();dial();oil();timeline(4);invoice();
 // Navigation et transitions
 let current=-1,seq=0,panelCleanup=()=>{};

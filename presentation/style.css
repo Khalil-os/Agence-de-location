@@ -110,10 +110,17 @@ h1{font-weight:800;font-size:178px;letter-spacing:-13px;line-height:1.03;margin-
 .copies span{color:var(--soft);font-weight:500}
 .copies p{grid-column:1/-1;margin:10px auto 0;max-width:725px;padding-top:23px;border-top:1px solid var(--edge)}
 /* Simulation du planning */
-.schedule{margin-top:38px;--start:4}
+.schedule{margin-top:30px;--start:4;--duration:2}
 .schedule-head,.selector,.days,.bill-head,.total,.tx-end{display:flex;align-items:center;justify-content:space-between}
 .schedule-head strong{font-size:31px;letter-spacing:-1px}
-.schedule-head span{margin-left:24px;color:var(--soft);font-size:22px}
+.schedule-head span{display:block;color:var(--soft);font-size:20px;margin-top:4px}
+.booking-controls{display:flex;gap:12px;align-items:center;flex-shrink:0}
+.booking-controls .selector button{padding:10px 14px}
+.selector button:disabled{opacity:.35;cursor:not-allowed}
+.selector button:disabled:hover{background:transparent}
+.days .past{opacity:.38}
+.days .today{color:#e3e6ed;font-weight:700}
+.days .today small{font:inherit;color:#62dfbb}
 .selector{background:#ffffff09;border:1px solid var(--edge);padding:5px;border-radius:14px;font-size:21px;gap:2px}
 .selector button{padding:10px 21px;border-radius:10px}
 .selector button:hover{background:#ffffff14}
@@ -121,9 +128,10 @@ h1{font-weight:800;font-size:178px;letter-spacing:-13px;line-height:1.03;margin-
 .calendar{display:grid;grid-template-columns:200px auto 192px;align-items:center;row-gap:13px;margin:18px 0 24px}
 .days span{width:14.2857%;color:var(--soft);font:19px var(--mono)}
 .track{height:71px;background:repeating-linear-gradient(90deg,#ffffff18 0 1px,transparent 1px 14.2857%),#ffffff05;position:relative}
+.track:before{content:"";position:absolute;inset:0 auto 0 0;width:calc(200%/7);background:repeating-linear-gradient(135deg,#a6adbc19 0 3px,transparent 3px 11px);border-right:1px dashed #a6adbc77;pointer-events:none}
 .track b{position:absolute;left:calc(var(--a)*100%/7);width:calc((var(--b) - var(--a))*100%/7);top:10px;bottom:10px;background:#1d476e;border-left:4px solid #54a9ff;border-radius:6px;display:flex;align-items:center;padding-left:19px;font-size:21px;font-weight:600}
 .track b.service{background:#694922;border-color:#ffb34b}
-.track:after{content:"";position:absolute;top:-3px;bottom:-3px;border:2px solid #ff5158;left:calc(var(--start)*100%/7);width:calc(200%/7 - 4px);background:#ff30301a;transition:left .5s var(--curve);border-radius:6px}
+.track:after{content:"";position:absolute;top:-3px;bottom:-3px;border:2px solid #ff5158;left:calc(var(--start)*100%/7);width:calc(var(--duration)*100%/7 - 4px);background:#ff30301a;transition:left .5s,width .3s var(--curve);border-radius:6px}
 .verdict{text-align:right;color:#62dfbb;font-size:22px;font-weight:600}
 .verdict.busy{color:#ff858a}
 #free{color:white;font-size:25px}
@@ -134,11 +142,16 @@ h1{font-weight:800;font-size:178px;letter-spacing:-13px;line-height:1.03;margin-
 .policies{grid-template-columns:.89fr 1.11fr;gap:105px}
 .policies h2,.bill h2,.maintenance h2{font-size:74px;line-height:1.06}
 .policies .primary{margin-top:43px}
+.policies .lines article{padding:13px 0}
+.policies .lines h3{font-size:29px;margin:5px 0 6px}
+.policies .lines p{font-size:21px;line-height:1.4}
+.sql-note{font-size:20px;line-height:1.4;margin:15px 0;color:#c8ced8}
+.snippet .outline{font-size:19px;min-height:44px;padding:8px 16px}
 /* Modèles Merise */
 table{border-collapse:collapse;width:100%;text-align:left}
 .sample{margin:35px 0;font-size:23px}
 th{font-size:17px;letter-spacing:1.5px;text-transform:uppercase;color:var(--soft);font-weight:600}
-.sample :is(th,td){padding:17px 17px;border-bottom:1px solid var(--edge)}
+.sample :is(th,td){padding:13px 17px;border-bottom:1px solid var(--edge)}
 .sample td:nth-child(2),.sample td:nth-child(4){font:22px var(--mono);color:#e0e5ef}
 .sample tr:nth-child(-n+2) td:nth-child(2){color:#ff787b}
 .sample tr:nth-child(-n+2) td{background:#ff353508}
@@ -170,7 +183,7 @@ th{font-size:17px;letter-spacing:1.5px;text-transform:uppercase;color:var(--soft
 .snippet{background:#161a23;color:#e0e4eb;border-radius:22px;padding:26px 36px 31px;box-shadow:0 21px 50px #15192420}
 .filename{color:white;margin-bottom:18px;padding-bottom:16px;border-bottom:1px solid #ffffff23;display:flex;justify-content:space-between}
 .filename span{color:#aeb7c6;font-size:16px}
-.snippet pre{font:22px/1.36 var(--mono)}
+.snippet pre{font:22px/1.36 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
 .snippet i{font-style:normal;color:#9fd4ff}
 .snippet b{color:#ff7379}
 /* Simulation d’entretien */
@@ -346,8 +359,8 @@ h1{letter-spacing:-9px}
 .model-grid{margin-top:44px}
 .spec{margin:21px 0 13px}
 .spec>div{padding:10px 0}
-.sample{margin-top:28px}
-.sample :is(th,td){padding-block:15px}
+.sample{margin-top:22px}
+.sample :is(th,td){padding-block:10px}
 .journey{margin-top:48px}
 .journey article{padding-top:47px}
 .journey p:first-of-type{min-height:89px}
@@ -413,6 +426,10 @@ body:has(.cover.active) #next{box-shadow:0 0 0 0 #ffffff28}
  .aside{position:static;padding-top:15px;margin-top:24px}
  .schedule{margin-top:26px}
  .schedule-head strong,.schedule-head span{display:block;margin:0;font-size:20px}
+ .booking-controls{width:100%;flex-wrap:wrap;gap:8px}
+ .booking-controls .selector button{padding:10px 3px}
+ .policies .lines h3{font-size:23px}
+ .policies .lines p,.sql-note{font-size:17px}
  .schedule-head span{font-size:16px}
  .selector{padding:3px;gap:2px;width:100%}
  .selector button{font-size:15px;padding:10px 0;flex:1}
