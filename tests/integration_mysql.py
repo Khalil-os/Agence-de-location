@@ -44,7 +44,25 @@ def main():
             state=snapshot(cur)
             check(len(state["cars"])==16 and sum(bool(x.get("number")) for x in state["contracts"])==18,"Jeu de test")
             cn.commit()
-            print("PASS : 9 tables, 3 vues, 5 triggers et jeu de test idempotent.")
+            print("PASS : 9 tables, 3 vues, 8 triggers et jeu de test idempotent.")
+
+            # Écritures SQL directes : chaque règle est contrôlée par les triggers.
+            for sql in (
+                "UPDATE client SET nom='Nom2' WHERE id_client=16",
+                "UPDATE client SET telephone='0612345678' WHERE id_client=16",
+                "UPDATE client SET date_obtention_permis=CURDATE()+INTERVAL 1 DAY WHERE id_client=16",
+                "UPDATE client SET date_expiration_permis=date_obtention_permis WHERE id_client=16",
+                "UPDATE client SET date_obtention_permis=CURDATE() WHERE id_client=2",
+                "UPDATE contrat SET date_debut_prevue=CURDATE()-INTERVAL 10 YEAR WHERE id_contrat=20",
+                "UPDATE contrat SET date_fin_prevue=CURDATE()+INTERVAL 10 YEAR WHERE id_contrat=20",
+            ):
+                try:
+                    cur.execute(sql)
+                except mysql.connector.Error as e:
+                    check(e.errno in (1644,3819),"Contrôle SQL client/permis attendu"); cn.rollback()
+                else:
+                    raise AssertionError("Écriture SQL invalide acceptée : "+sql)
+            print("PASS : noms, téléphone et dates du permis protégés en SQL.")
 
             # Compteur verrouillé même lors d'une écriture SQL directe.
             try:
@@ -86,7 +104,7 @@ def main():
             obs=dict(time=stamp(now),km=car["km"],level=90,outside="Bon état",inside="Propre",notes="")
             change(cur,st,dict(kind="contracts",action="start",id=cid,data=obs));cn.commit()
             # Clôture suivie d'un rollback volontaire, puis réessai.
-            returned=dict(obs,km=car["km"]+550,inside="Bon état")
+            returned=dict(obs,km=car["km"]+550)
             change(cur,snapshot(cur,lock=True),dict(kind="contracts",action="finish",id=cid,data=returned));cn.rollback()
             post=next(x for x in snapshot(cur)["contracts"] if x["id"]==cid)
             check(post["status"]=="En cours" and "number" not in post and "arrival" not in post,"Rollback incomplet")

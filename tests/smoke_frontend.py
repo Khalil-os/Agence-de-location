@@ -19,7 +19,8 @@ def stamp(h): return (now+timedelta(hours=h)).isoformat(timespec="minutes")
 state={
     "models":[dict(id=1,brand="Renault",model="Clio V",category="Citadine",fuel="Essence",gear="Manuelle",seats=5,price=200)],
     "cars":[dict(id=1,mid=1,plate="TEST-1",km=10550,oil=20000,visit=(now.date()+timedelta(days=90)).isoformat(),since="2024-01-01",color="Blanc",admin="Actif")],
-    "clients":[dict(id=1,first="Rayane",last="Test",cin="DEMO-1",phone="0600000000",email=None,address=None,license="TEST",obtained="2018-05-01",expires=(now.date()+timedelta(days=90)).isoformat())],
+    "phoneCountries":{"MA":212,"FR":33,"US":1},
+    "clients":[dict(id=1,first="Rayane",last="Test",cin="DEMO-1",phone="+212600000000",phoneRegion="MA",nationalPhone="600000000",needsCorrection=False,obtained=(now.date()-timedelta(days=1800)).isoformat(),email=None,address=None,license="TEST",expires=(now.date()+timedelta(days=90)).isoformat())],
     "contracts":[dict(id=1,car=1,client=1,created=stamp(-55),start=stamp(-51),finish=stamp(-3),status="Clôturé",price=200,limit=500,extra=2,late=100,
         number="FAC-DEMO-1",issued=stamp(0),paid=True,paidAt=stamp(0),billedClient="Identité figée · DEMO-1",billedCar="Véhicule figé · TEST-1",
         bill=dict(duration=2,delay=1,excess=50,baseCost=400,delayCost=100,extraCost=100,total=600))],
@@ -64,6 +65,22 @@ def main():
             page.locator('button[data-do="edit maintenance"]').click()
             expect(page.locator('select[name="type"]')).to_be_visible()
             expect(page.locator('select[name="type"] option')).to_have_count(5)
+            page.locator('dialog button[data-do="close"]').click()
+            page.locator('button[data-do="go clients"]').click()
+            page.locator('button[data-do="edit clients"]').click()
+            expect(page.locator('select[name="phoneRegion"]')).to_have_value("MA")
+            expect(page.locator('input[name="nationalPhone"]')).to_have_attribute("maxlength","12")
+            page.locator('select[name="phoneRegion"]').select_option("FR")
+            expect(page.locator('input[name="nationalPhone"]')).to_have_attribute("maxlength","13")
+            page.locator('input[name="first"]').fill("Ray2")
+            assert not page.locator('input[name="first"]').evaluate("(e) => e.checkValidity()")
+            page.locator('input[name="first"]').fill("Élodie")
+            assert page.locator('input[name="first"]').evaluate("(e) => e.checkValidity()")
+            expect(page.locator('input[name="obtained"]')).to_be_visible()
+            page.locator('dialog button[data-do="close"]').click()
+            page.locator('button[data-do="go contracts"]').click()
+            page.locator('button[data-do="edit contracts"]').click()
+            expect(page.locator('select[name="client"]')).to_be_visible()
             assert not errors,errors
             browser.close()
         print("PASS : tableau de bord, recherche serveur simulée, facture figée et formulaire maintenance.")

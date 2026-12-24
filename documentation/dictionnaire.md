@@ -1,4 +1,4 @@
-# Dictionnaire des données — Motora v2.2
+# Dictionnaire des données — Motora v2
 
 Types physiques MySQL, signification métier et contraintes de colonnes. Les références portent la notation FK; les identifiants, PK. Les valeurs historiques de FACTURE sont des instantanés intentionnels. Le total est calculé par la vue, et la disponibilité ne constitue pas un attribut stocké.
 
@@ -21,16 +21,18 @@ Types physiques MySQL, signification métier et contraintes de colonnes. Les ré
 | Donnée | Signification | Type SQL | Contraintes |
 |---|---|---|---|
 | `id_client` | Identifiant du client (ou référence au client) | `INT` | PRIMARY KEY AUTO_INCREMENT |
-| `nom` | Nom de famille | `VARCHAR(50)` | NOT NULL |
-| `prenom` | Prénom | `VARCHAR(50)` | NOT NULL |
+| `nom` | Nom de famille (1 à 20 lettres) | `VARCHAR(20)` | NOT NULL |
+| `prenom` | Prénom (1 à 20 lettres) | `VARCHAR(20)` | NOT NULL |
 | `cin` | Identifiant national (sensible) | `VARCHAR(20)` | NOT NULL UNIQUE |
-| `telephone` | Coordonnée téléphonique | `VARCHAR(20)` | NOT NULL |
+| `telephone` | Numéro international E.164 (+ et 15 chiffres au maximum) | `VARCHAR(16)` | NOT NULL |
 | `email` | Adresse électronique | `VARCHAR(150)` | Facultatif |
 | `adresse` | Adresse du client | `VARCHAR(255)` | Facultatif |
 | `numero_permis` | Identifiant du permis (sensible) | `VARCHAR(30)` | NOT NULL UNIQUE |
-| `date_obtention_permis` | Obtention du permis, obligatoire pour louer | `DATE` | NULL |
+| `date_obtention_permis` | Date de délivrance initiale (non future) | `DATE` | NOT NULL |
 | `date_expiration_permis` | Dernier jour de validité | `DATE` | NOT NULL |
 
+- Nom/prénom : 1 à 20 lettres Unicode, sans chiffres, espaces ni ponctuation. Téléphone international E.164 ; indicatif et plan national contrôlés par le serveur.
+- Obtention <= date du jour ; expiration > obtention. Migration v2 : obtention peut rester NULL sur une fiche historique non régularisée, sans autoriser nouvelle location.
 
 ## VEHICULE
 
@@ -44,7 +46,6 @@ Types physiques MySQL, signification métier et contraintes de colonnes. Les ré
 | `etat_administratif` | Activation, suspension ou retrait | `ENUM('ACTIF', 'SUSPENDU', 'RETIRE')` | NOT NULL DEFAULT 'ACTIF' |
 | `km_prochaine_vidange` | Seuil kilométrique de vidange, km | `INT` | NOT NULL CHECK (km_prochaine_vidange >= 0) |
 | `date_prochaine_visite` | Échéance de la visite technique | `DATE` | Facultatif |
-| `reparation_requise` | 1 si remise en état requise avant location | `TINYINT` | NOT NULL DEFAULT 0 CHECK (reparation_requise IN (0,1)) |
 | `id_modele` | Identifiant du modèle (ou référence au modèle) | `INT` | FK · NOT NULL |
 
 - FK `id_modele` → `modele.id_modele`, ON DELETE RESTRICT / ON UPDATE RESTRICT.

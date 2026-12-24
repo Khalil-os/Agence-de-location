@@ -28,24 +28,24 @@ SELECT * FROM (
 ) AS exemples WHERE @vide;
 
 -- CLIENT (16)
-INSERT INTO client (id_client, prenom, nom, cin, telephone, email, adresse, numero_permis, date_expiration_permis, date_obtention_permis)
-SELECT exemples.*, @jour - INTERVAL 5 YEAR FROM (
-    SELECT 1 AS id_client, 'Yassine' AS prenom, 'El Amrani' AS nom, 'TEST4210' AS cin, '0600000000' AS telephone, 'yassine@example.org' AS email, 'Casablanca' AS adresse, 'DEMO-9080' AS numero_permis, @jour + INTERVAL 500 DAY AS date_expiration_permis
-    UNION ALL SELECT 2, 'Salma', 'Bennani', 'TEST4211', '0600000001', 'salma@example.org', 'Rabat', 'DEMO-9081', @jour + INTERVAL 570 DAY
-    UNION ALL SELECT 3, 'Mehdi', 'Alaoui', 'TEST4212', '0600000002', 'mehdi@example.org', 'Marrakech', 'DEMO-9082', @jour + INTERVAL 640 DAY
-    UNION ALL SELECT 4, 'Inès', 'Tazi', 'TEST4213', '0600000003', 'ines@example.org', 'Fès', 'DEMO-9083', @jour + INTERVAL 710 DAY
-    UNION ALL SELECT 5, 'Omar', 'Benali', 'TEST4214', '0600000004', 'omar@example.org', 'Tanger', 'DEMO-9084', @jour + INTERVAL 780 DAY
-    UNION ALL SELECT 6, 'Lina', 'Idrissi', 'TEST4215', '0600000005', 'lina@example.org', 'Casablanca', 'DEMO-9085', @jour + INTERVAL 850 DAY
-    UNION ALL SELECT 7, 'Karim', 'Berrada', 'TEST4216', '0600000006', 'karim@example.org', 'Rabat', 'DEMO-9086', @jour + INTERVAL 920 DAY
-    UNION ALL SELECT 8, 'Sara', 'Amrani', 'TEST4217', '0600000007', 'sara@example.org', 'Marrakech', 'DEMO-9087', @jour + INTERVAL 990 DAY
-    UNION ALL SELECT 9, 'Adam', 'Fassi', 'TEST4218', '0600000008', 'adam@example.org', 'Fès', 'DEMO-9088', @jour + INTERVAL 1060 DAY
-    UNION ALL SELECT 10, 'Nora', 'Saadi', 'TEST4219', '0600000009', 'nora@example.org', 'Tanger', 'DEMO-9089', @jour + INTERVAL 1130 DAY
-    UNION ALL SELECT 11, 'Anas', 'El Mansouri', 'TEST4220', '0600000010', 'anas@example.org', 'Casablanca', 'DEMO-9090', @jour + INTERVAL 1200 DAY
-    UNION ALL SELECT 12, 'Aya', 'Lahlou', 'TEST4221', '0600000011', 'aya@example.org', 'Rabat', 'DEMO-9091', @jour + INTERVAL 1270 DAY
-    UNION ALL SELECT 13, 'Rania', 'Tahiri', 'TEST4222', '0600000012', 'rania@example.org', 'Marrakech', 'DEMO-9092', @jour + INTERVAL 1340 DAY
-    UNION ALL SELECT 14, 'Amine', 'Amrani', 'TEST4223', '0600000013', 'amine@example.org', 'Fès', 'DEMO-9093', @jour + INTERVAL 1410 DAY
-    UNION ALL SELECT 15, 'Kenza', 'Naciri', 'TEST4224', '0600000014', 'kenza@example.org', 'Tanger', 'DEMO-9094', @jour + INTERVAL 1480 DAY
-    UNION ALL SELECT 16, 'Adil', 'Benali', 'TEST4225', '0600000015', 'adil@example.org', 'Casablanca', 'DEMO-9095', @jour + INTERVAL 1550 DAY
+INSERT INTO client (id_client, prenom, nom, cin, telephone, email, adresse, numero_permis, date_obtention_permis, date_expiration_permis)
+SELECT * FROM (
+    SELECT 1 AS id_client, 'Yassine' AS prenom, 'ElAmrani' AS nom, 'TEST4210' AS cin, '+212600000000' AS telephone, 'yassine@example.org' AS email, 'Casablanca' AS adresse, 'DEMO-9080' AS numero_permis, @jour - INTERVAL 5 YEAR AS date_obtention_permis, @jour + INTERVAL 500 DAY AS date_expiration_permis
+    UNION ALL SELECT 2, 'Salma', 'Bennani', 'TEST4211', '+212600000001', 'salma@example.org', 'Rabat', 'DEMO-9081', @jour - INTERVAL 5 YEAR, @jour + INTERVAL 570 DAY
+    UNION ALL SELECT 3, 'Mehdi', 'Alaoui', 'TEST4212', '+212600000002', 'mehdi@example.org', 'Marrakech', 'DEMO-9082', @jour - INTERVAL 5 YEAR, @jour + INTERVAL 640 DAY
+    UNION ALL SELECT 4, 'Inès', 'Tazi', 'TEST4213', '+212600000003', 'ines@example.org', 'Fès', 'DEMO-9083', @jour - INTERVAL 5 YEAR, @jour + INTERVAL 710 DAY
+    UNION ALL SELECT 5, 'Omar', 'Benali', 'TEST4214', '+212600000004', 'omar@example.org', 'Tanger', 'DEMO-9084', @jour - INTERVAL 5 YEAR, @jour + INTERVAL 780 DAY
+    UNION ALL SELECT 6, 'Lina', 'Idrissi', 'TEST4215', '+212600000005', 'lina@example.org', 'Casablanca', 'DEMO-9085', @jour - INTERVAL 5 YEAR, @jour + INTERVAL 850 DAY
+    UNION ALL SELECT 7, 'Karim', 'Berrada', 'TEST4216', '+212600000006', 'karim@example.org', 'Rabat', 'DEMO-9086', @jour - INTERVAL 5 YEAR, @jour + INTERVAL 920 DAY
+    UNION ALL SELECT 8, 'Sara', 'Amrani', 'TEST4217', '+212600000007', 'sara@example.org', 'Marrakech', 'DEMO-9087', @jour - INTERVAL 5 YEAR, @jour + INTERVAL 990 DAY
+    UNION ALL SELECT 9, 'Adam', 'Fassi', 'TEST4218', '+212600000008', 'adam@example.org', 'Fès', 'DEMO-9088', @jour - INTERVAL 5 YEAR, @jour + INTERVAL 1060 DAY
+    UNION ALL SELECT 10, 'Nora', 'Saadi', 'TEST4219', '+212600000009', 'nora@example.org', 'Tanger', 'DEMO-9089', @jour - INTERVAL 5 YEAR, @jour + INTERVAL 1130 DAY
+    UNION ALL SELECT 11, 'Anas', 'ElMansouri', 'TEST4220', '+212600000010', 'anas@example.org', 'Casablanca', 'DEMO-9090', @jour - INTERVAL 5 YEAR, @jour + INTERVAL 1200 DAY
+    UNION ALL SELECT 12, 'Aya', 'Lahlou', 'TEST4221', '+212600000011', 'aya@example.org', 'Rabat', 'DEMO-9091', @jour - INTERVAL 5 YEAR, @jour + INTERVAL 1270 DAY
+    UNION ALL SELECT 13, 'Rania', 'Tahiri', 'TEST4222', '+212600000012', 'rania@example.org', 'Marrakech', 'DEMO-9092', @jour - INTERVAL 5 YEAR, @jour + INTERVAL 1340 DAY
+    UNION ALL SELECT 14, 'Amine', 'Amrani', 'TEST4223', '+212600000013', 'amine@example.org', 'Fès', 'DEMO-9093', @jour - INTERVAL 5 YEAR, @jour + INTERVAL 1410 DAY
+    UNION ALL SELECT 15, 'Kenza', 'Naciri', 'TEST4224', '+212600000014', 'kenza@example.org', 'Tanger', 'DEMO-9094', @jour - INTERVAL 5 YEAR, @jour + INTERVAL 1480 DAY
+    UNION ALL SELECT 16, 'Adil', 'Benali', 'TEST4225', '+212600000015', 'adil@example.org', 'Casablanca', 'DEMO-9095', @jour - INTERVAL 5 YEAR, @jour + INTERVAL 1550 DAY
 ) AS exemples WHERE @vide;
 
 -- VEHICULE (16)

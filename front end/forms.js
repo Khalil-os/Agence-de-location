@@ -19,8 +19,7 @@ const labels = {
   last: 'Nom',
   cin: 'CIN',
   license: 'N° de permis',
-  obtained: 'Date d’obtention du permis',
-  restored: 'Véhicule remis en bon état ?',
+  obtained: 'Obtention du permis',
   expires: 'Expiration du permis',
   phone: 'Téléphone',
   email: 'E-mail',
@@ -47,7 +46,7 @@ const labels = {
 const fields = {
   models: 'brand model category fuel gear seats price',
   cars: 'mid plate color km since admin oil visit',
-  clients: 'first last cin license obtained expires phone email address',
+  clients: 'first last cin phone license obtained expires email address',
   contracts: 'start finish car client price limit extra late',
   maintenance: 'start finish car type description',
   departure: 'time km level outside inside notes',
@@ -67,32 +66,40 @@ const choices = k => k === 'mid' ? db.models.map(m => [m.id, m.brand + ' ' + m.m
     ' · ' + c.plate
   ]) : enums[k]?.map(v => [v, v])
 
-const returnOptions = {
-  outside: ['Bon état', 'Rayure', 'Bosse', 'Vitre cassée', 'Accident', 'Autre dommage'],
-  inside: ['Bon état', 'Tache', 'Siège déchiré', 'Équipement cassé', 'Autre dommage']
+function phoneField(data) {
+  const regions = db.phoneCountries || {}
+  const names = new Intl.DisplayNames(['fr'], {type:'region'})
+  const options = Object.entries(regions).map(([code, prefix]) => ({
+    code, prefix, name: names.of(code) || code
+  })).sort((a,b) => a.name.localeCompare(b.name,'fr'))
+  const region = data.phoneRegion || 'MA'
+  return '<label>Pays / indicatif<select name="phoneRegion" required>' +
+    options.map(x => '<option value="' + esc(x.code) + '"' + (x.code === region ? ' selected' : '') +
+      '>' + esc(x.name + ' (+' + x.prefix + ')') + '</option>').join('') +
+    '</select></label><label>Numéro national (sans indicatif)<input name="nationalPhone" type="tel" inputmode="numeric" ' +
+    'pattern="[0-9]+" maxlength="14" required value="' + esc(data.nationalPhone ?? data.phone ?? '') +
+    '"><small>15 chiffres maximum avec l’indicatif. Ex. Maroc : 612345678 (sans 0 initial).</small></label>'
 }
 
-function field(k, v, step) {
-  const options = k === 'restored' ? ['Oui', 'Non'] : step === 'arrival' && returnOptions[k]
-  if (options) return '<label>' + labels[k] + '<select required name="' + k +
-    '"><option value="">Choisir…</option>' + options.map(t => '<option>' + esc(t) + '</option>').join('') +
-    '</select></label>'
+function field(k, v) {
   const opts = choices(k),
     decimal = ['price', 'cost', 'extra', 'late'].includes(k)
   const type = numeric.includes(k) ? 'number' : ['since', 'visit', 'obtained', 'expires'].includes(k) ? 'date' : [
     'time', 'actual', 'start', 'finish'
   ].includes(k) ? 'datetime-local' : k === 'email' ? 'email' : 'text'
   const attrs = 'name="' + k + '" ' + (optional.includes(k) ? '' : 'required')
+  const validation = ['first','last'].includes(k) ? 'maxlength="20" pattern="\\p{L}{1,20}" title="1 à 20 lettres uniquement" ' :
+    k === 'obtained' ? 'max="' + day() + '" ' : ''
   return '<label>' + labels[k] + (opts ? '<select ' + attrs + '>' + opts.map(([id, t]) =>
       '<option value="' + id + '" ' + (id === v ? 'selected' : '') + '>' + esc(t) + '</option>').join(
     '') + '</select>' :
-    '<input ' + attrs + ' type="' + type + '" value="' + esc(v) + '" ' + (type === 'number' ? 'min="' + (
+    '<input ' + attrs + ' ' + validation + ' type="' + type + '" value="' + esc(v) + '" ' + (type === 'number' ? 'min="' + (
       k === 'price' ? 0.01 : k === 'seats' ? 1 : 0) + '" step="' + (decimal ? '0.01' : '1') + '" ' + (
       k === 'level' ? 'max="100"' : '') : '') + '>') + '</label>'
 }
 
-function form(title, keys, data, submit, action, step) {
-  show(title, '<form><div class="grid">' + keys.split(' ').map(k => field(k, data[k], step)).join('') +
+function form(title, keys, data, submit, action) {
+  show(title, '<form><div class="grid">' + keys.split(' ').map(k => k === 'phone' ? phoneField(data) : field(k, data[k])).join('') +
     '</div><p id="hint"></p><div role="alert"></div><footer>' + btn('close', 'Annuler') +
     '<button class="primary">' + submit + '</button></footer></form>')
   const f = modal.querySelector('form')
@@ -100,6 +107,15 @@ function form(title, keys, data, submit, action, step) {
     e.preventDefault()
     const v = Object.fromEntries([...new FormData(f)].map(([k, s]) => [k, numeric.includes(k) ? Number(
       s) : s.trim()]))
+    if ('phoneRegion' in v) {
+      const code = db.phoneCountries[v.phoneRegion]
+      if (!code || !/^[0-9]+$/.test(v.nationalPhone) || String(code).length + v.nationalPhone.length > 15) {
+        $('[role=alert]').textContent = 'Numéro international invalide : 15 chiffres maximum avec l’indicatif.'
+        return
+      }
+      v.phone = '+' + code + v.nationalPhone
+      delete v.nationalPhone
+    }
     const error = Object.keys(v).some(k => v[k] === '' && !optional.includes(k)) ?
       'Remplissez les champs obligatoires.' : await action(v)
     if (error) $('[role=alert]').textContent = error
@@ -170,8 +186,13 @@ function edit(k, id, preset = {}) {
       if (v[prop] && db[k].some(x => x !== old && x[prop].toUpperCase() === v[prop].toUpperCase()))
         return labels[prop] + ' déjà utilisé.'
     if (k === 'clients') {
-      if (v.obtained > day()) return 'La date d’obtention ne peut pas être future.'
-      if (v.obtained >= v.expires) return 'Le permis doit expirer après son obtention.'
+      if (!validClientName(v.first) || !validClientName(v.last)) return 'Nom et prénom : 1 à 20 lettres uniquement.'
+      const reason = permitDatesError(v)
+      if (reason) return reason
+      if (old) for (const x of db.contracts.filter(x => x.client === old.id && active(x))) {
+        const error = permitError(v, x.start, x.finish)
+        if (error) return 'Contrat engagé : ' + error
+      }
     }
     if (k === 'cars' && old) {
       if (v.km < old.km) return 'Le kilométrage ne peut pas diminuer.'
@@ -179,26 +200,29 @@ function edit(k, id, preset = {}) {
           active(x) && x.car === old.id)) return 'Ce véhicule a des opérations en cours ou planifiées.'
     }
     if (v.start) {
-      if (!v.car) return 'Sélectionnez un véhicule disponible.'
       if (v.finish <= v.start) return 'La fin doit suivre le début.'
       if (v.finish <= now()) return 'La période est déjà terminée.'
       if (get('cars', v.car).admin !== 'Actif' || conflict(v.car, v.start, v.finish, old, k === 'contracts'))
       return 'Véhicule indisponible sur cette période.'
       if (k === 'contracts') {
-        const issue = licenceError(get('clients', v.client), v.start, v.finish)
-        if (issue) return issue
+        const reason = permitError(get('clients', v.client), v.start, v.finish)
+        if (reason) return reason
       }
     }
     return commit('edit', k, old?.id, v, k)
   })
-  if (k === 'cars' && old) {
-    const locked = runningFor(old.id)
-    f.elements.km.readOnly = locked
-    f.elements.oil.readOnly = true
-    f.elements.visit.readOnly = true
-    f.querySelector('#hint').textContent =
-      (locked ? 'Compteur verrouillé pendant l’opération. ' : '') +
-      'Les échéances sont mises à jour à la clôture de la vidange ou de la visite technique.'
+  if (k === 'clients') {
+    const {phoneRegion,nationalPhone,obtained,expires} = f.elements
+    function updateClient() {
+      const prefix = db.phoneCountries[phoneRegion.value]
+      nationalPhone.maxLength = 15 - String(prefix).length
+      nationalPhone.setCustomValidity(nationalPhone.value.length > nationalPhone.maxLength ? '15 chiffres maximum avec indicatif.' : '')
+      $('#hint').textContent = obtained.value && expires.value ? permitDatesError({obtained:obtained.value,expires:expires.value}) ||
+        'Location possible à partir du ' + (permitAnniversary(obtained.value) || '—') + ', si le permis est encore valide.' :
+        (old?.needsCorrection ? 'Fiche à régulariser avant toute nouvelle location.' : '')
+    }
+    f.oninput = updateClient
+    updateClient()
   }
   if (!['contracts', 'maintenance'].includes(k)) return
   const {
@@ -218,18 +242,17 @@ function edit(k, id, preset = {}) {
       opt.disabled = c.admin !== 'Actif' || valid && conflict(c.id, start.value, finish.value, old, k === 'contracts')
     }
     const selected = car.value
-    if (car.selectedOptions[0]?.disabled || !selected)
-      car.selectedIndex = vehicleIndex(car.options, preferred)
-    if (price && car.value && ((preferred == null && selected !== car.value) || e?.target === car)) price.value = model(get('cars',
+    if (car.selectedOptions[0]?.disabled || !selected) car.selectedIndex = [...car.options].findIndex(opt =>
+      !opt.disabled && (preferred == null || Number(opt.value) === preferred))
+    if (car.selectedIndex === -1) car.selectedIndex = [...car.options].findIndex(opt => !opt.disabled)
+    if (price && car.value && (selected !== car.value || e?.target === car)) price.value = model(get('cars',
       car.value)).price
-    $('#hint').textContent = !valid ? 'Vérifiez la période.' : !car.value ?
+    const permitIssue = k === 'contracts' && valid ? permitError(get('clients', f.elements.client.value), start.value, finish.value) : ''
+    $('#hint').textContent = permitIssue || (!valid ? 'Vérifiez la période.' : !car.value ?
       'Indisponible. Modifiez la période ou sélectionnez un véhicule libre.' : price ? days(start.value,
         finish.value) + ' jour(s) · ' + money(days(start.value, finish.value) * price.value) +
-      ' hors pénalités' : ''
-    const issue = valid && k === 'contracts' && licenceError(
-      get('clients', f.elements.client.value), start.value, finish.value)
-    if (issue) $('#hint').textContent = issue
-    f.querySelector('button.primary').disabled = !valid || !car.value || !!issue
+      ' hors pénalités' : '')
+    f.querySelector('button.primary').disabled = !valid || !car.value || Boolean(permitIssue)
   }
   f.oninput = update;
   update()
@@ -271,6 +294,7 @@ function view(k, id) {
   let body = (k === 'cars' ? '<div class="large">' + photo(x) + '</div>' + badge(state(x)) : x.status ?
     badge(x.status) : '') + details((x.created ? 'created ' : '') + fields[k], x)
   const conflictInfo = (db.conflicts || []).find(y => y.kind === k && y.id === id)
+  if (k === 'clients' && x.needsCorrection) body += '<p role="alert">Fiche à régulariser : vérifiez nom, prénom, téléphone international et permis.</p>'
   if (conflictInfo) body += '<p role="alert">' + esc(conflictInfo.reason) + '</p>'
   let actions = ''
   if (k === 'clients' || k === 'cars') {
@@ -281,12 +305,7 @@ function view(k, id) {
   }
   if (!x.status || x.status.startsWith('Planif')) actions += btn('edit ' + k + ' ' + id, 'Modifier')
   if (!x.status) actions += btn('delete ' + k + ' ' + id, 'Supprimer', 'danger')
-  if (k === 'cars' && x.repair) {
-    body += '<p role="alert">Location bloquée jusqu’à la remise en bon état.</p>'
-    const repair = db.maintenance.find(m => m.car === id && m.type === 'Réparation' && active(m))
-    if (repair) actions += btn('view maintenance ' + repair.id, 'Voir la réparation', 'primary')
-    else if (x.admin === 'Actif') actions += btn('service ' + id + ' Réparation', 'Planifier la réparation', 'primary')
-  } else if (k === 'cars' && x.admin === 'Actif') actions += btn('book ' + id, 'Créer un contrat', 'primary')
+  if (k === 'cars' && x.admin === 'Actif') actions += btn('book ' + id, 'Créer un contrat', 'primary')
   if (k === 'clients') actions += btn('rent ' + id, 'Créer un contrat', 'primary')
   if (k === 'contracts') {
     actions += btn('print', 'Imprimer')
@@ -297,12 +316,8 @@ function view(k, id) {
   }
   if (x.actualStart) body += details('actualStart', x)
   if (x.actual) body += details(fields.done, x)
-  if (x.status?.startsWith('Planif')) {
-    actions += btn('cancel ' + k + ' ' + id, 'Annuler')
-    if (!expiredPlan(x)) actions += btn('start ' + k + ' ' + id,
-      k === 'contracts' ? 'État de départ' : 'Démarrer', 'primary')
-    else if (!conflictInfo) body += '<p role="alert">Période expirée. Replanifiez ou annulez.</p>'
-  }
+  if (x.status?.startsWith('Planif')) actions += btn('cancel ' + k + ' ' + id, 'Annuler') + btn('start ' +
+    k + ' ' + id, k === 'contracts' ? 'État de départ' : 'Démarrer', 'primary')
   if (x.status === 'En cours') actions += btn('finish ' + k + ' ' + id, k === 'contracts' ?
     'État de retour' : 'Terminer', 'primary')
   show(title, body + '<footer>' + actions + '</footer>')
@@ -311,8 +326,7 @@ function view(k, id) {
 function processStep(k, id, start) {
   const x = get(k, id),
     c = carOf(x)
-  if (start && expiredPlan(x)) return show('Période expirée', 'Replanifiez ou annulez cette opération.')
-  if (start && runningFor(x.car))
+  if (start && [...db.contracts, ...db.maintenance].some(y => y.car === x.car && y.status === 'En cours'))
     return show('Véhicule occupé', 'Terminez d’abord l’opération en cours.')
   if (start && k === 'contracts' && (db.conflicts || []).some(y => y.kind === k && y.id === id))
     return show('Contrat à régulariser', esc((db.conflicts || []).find(y => y.kind === k && y.id === id).reason));
@@ -323,8 +337,8 @@ function processStep(k, id, start) {
   }
   const step = k === 'maintenance' ? 'done' : start ? 'departure' : 'arrival'
   const more = step === 'done' ? (x.type.toLowerCase() === 'vidange' ? ' oil' : x.type.toLowerCase() ===
-    'visite technique' ? ' visit' : x.type === 'Réparation' && c.repair ? ' restored' : '') : ''
-  const inspectionForm = form({
+    'visite technique' ? ' visit' : '') : ''
+  form({
     departure: 'État des lieux de départ',
     arrival: 'État des lieux de retour',
     done: 'Fin de maintenance'
@@ -345,17 +359,7 @@ function processStep(k, id, start) {
     } else if (start && (v.time < x.start || v.time >= x.finish)) return 'Le départ doit se situer dans la période prévue.'
     else if (!start && v.time < x.departure.time) return 'Retour antérieur au départ.'
     return commit(start ? 'start' : 'finish', k, id, v, step === 'arrival' ? 'invoices' : k)
-  }, step)
-  if (step === 'arrival') {
-    const hint = inspectionForm.querySelector('#hint')
-    inspectionForm.onchange = () => {
-      const values = ['inside', 'outside'].map(key => inspectionForm.elements[key].value)
-      hint.textContent = values.some(t => t && t !== 'Bon état')
-        ? 'Véhicule immobilisé après facturation. Planifiez une réparation depuis les alertes.'
-        : 'Vérifiez l’intérieur et l’extérieur avant de clôturer.'
-    }
-    inspectionForm.onchange()
-  }
+  })
 }
 document.addEventListener('click', async e => {
   const a = e.target.closest('[data-do]')?.dataset.do

@@ -21,3 +21,7 @@
 - Les montants facturés sont conservés comme instantanés historiques au lieu d'être recalculés à la réimpression. Cela introduit volontairement des valeurs historiques calculées; elles ne sont pas redondantes avec un prix courant mutable.
 - Aucun changement de framework ni de style visuel majeur.
 - Pas de modification de la base agence_location d'origine. Import/migration des données historiques à planifier et valider séparément (pour une facture déjà émise, ne pas inventer sa date de règlement ou son identité historique).
+
+## Rectification clients
+
+Ajout de la date d'obtention, validation Unicode des noms, indicatifs internationaux et validation E.164 avec phonenumbers ; 3 nouveaux triggers SQL, migration non destructive, contrôles des périodes et tests supplémentaires. MCD, MLD, MPD et dictionnaire régénérés.

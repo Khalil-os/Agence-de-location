@@ -3,7 +3,7 @@ SET NAMES utf8mb4;
 
 CREATE OR REPLACE VIEW motora_parc AS
 SELECT v.id_vehicule, v.immatriculation, m.marque, m.nom_modele, m.categorie,
-       m.tarif_journalier, v.kilometrage_actuel, v.etat_administratif, v.reparation_requise,
+       m.tarif_journalier, v.kilometrage_actuel, v.etat_administratif,
        v.km_prochaine_vidange - v.kilometrage_actuel AS km_avant_vidange,
        DATEDIFF(v.date_prochaine_visite, CURDATE()) AS jours_avant_visite
 FROM vehicule v JOIN modele m USING (id_modele);
@@ -34,6 +34,9 @@ DROP TRIGGER IF EXISTS motora_alerte_update;
 DROP TRIGGER IF EXISTS motora_vehicule_guard;
 DROP TRIGGER IF EXISTS motora_facture_guard;
 DROP TRIGGER IF EXISTS motora_contrat_guard;
+DROP TRIGGER IF EXISTS motora_client_insert;
+DROP TRIGGER IF EXISTS motora_client_update;
+DROP TRIGGER IF EXISTS motora_contrat_insert;
 
 -- Contrôle des échéances à chaque insertion ou modification du véhicule.
 DELIMITER $$
@@ -63,9 +66,92 @@ BEGIN
     END IF;
 END$$
 
+-- Contrôles de base en SQL, y compris pour les écritures directes.
+-- Les règles de numérotation nationales complètes sont validées par l'application.
+CREATE TRIGGER motora_client_insert
+BEFORE INSERT ON client FOR EACH ROW
+BEGIN
+    IF NOT (REGEXP_LIKE(NEW.nom, CONCAT('^', CHAR(92 USING utf8mb4), 'p{L}{1,20}', CHAR(92 USING utf8mb4), 'z'), 'c')
+        AND REGEXP_LIKE(NEW.prenom, CONCAT('^', CHAR(92 USING utf8mb4), 'p{L}{1,20}', CHAR(92 USING utf8mb4), 'z'), 'c')
+        AND CHAR_LENGTH(NEW.telephone) <= 16
+        AND REGEXP_LIKE(NEW.telephone, CONCAT('^[+](1|7|20|27|30|31|32|33|34|36|39|40|41|43|44|45|46|47|48|49|51|52|53|54|55|56|57|58|60|61|62|63|64|65|66|81|82|84|86|90|91|92|93|94|95|98|211|212|213|216|218|220|221|222|223|224|225|226|227|228|229|230|231|232|233|234|235|236|237|238|239|240|241|242|243|244|245|246|247|248|249|250|251|252|253|254|255|256|257|258|260|261|262|263|264|265|266|267|268|269|290|291|297|298|299|350|351|352|353|354|355|356|357|358|359|370|371|372|373|374|375|376|377|378|380|381|382|383|385|386|387|389|420|421|423|500|501|502|503|504|505|506|507|508|509|590|591|592|593|594|595|596|597|598|599|670|672|673|674|675|676|677|678|679|680|681|682|683|685|686|687|688|689|690|691|692|850|852|853|855|856|880|886|960|961|962|963|964|965|966|967|968|970|971|972|973|974|975|976|977|992|993|994|995|996|998)[0-9]+', CHAR(92 USING utf8mb4), 'z'), 'c')) THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Nom, prenom ou telephone international invalide';
+    END IF;
+    IF NEW.date_obtention_permis IS NULL OR NEW.date_obtention_permis > CURDATE()
+        OR NEW.date_expiration_permis <= NEW.date_obtention_permis THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Dates du permis invalides';
+    END IF;
+END$$
+
+CREATE TRIGGER motora_client_update
+BEFORE UPDATE ON client FOR EACH ROW
+BEGIN
+    DECLARE invalides INT DEFAULT 0;
+    IF NOT (REGEXP_LIKE(NEW.nom, CONCAT('^', CHAR(92 USING utf8mb4), 'p{L}{1,20}', CHAR(92 USING utf8mb4), 'z'), 'c')
+        AND REGEXP_LIKE(NEW.prenom, CONCAT('^', CHAR(92 USING utf8mb4), 'p{L}{1,20}', CHAR(92 USING utf8mb4), 'z'), 'c')
+        AND CHAR_LENGTH(NEW.telephone) <= 16
+        AND REGEXP_LIKE(NEW.telephone, CONCAT('^[+](1|7|20|27|30|31|32|33|34|36|39|40|41|43|44|45|46|47|48|49|51|52|53|54|55|56|57|58|60|61|62|63|64|65|66|81|82|84|86|90|91|92|93|94|95|98|211|212|213|216|218|220|221|222|223|224|225|226|227|228|229|230|231|232|233|234|235|236|237|238|239|240|241|242|243|244|245|246|247|248|249|250|251|252|253|254|255|256|257|258|260|261|262|263|264|265|266|267|268|269|290|291|297|298|299|350|351|352|353|354|355|356|357|358|359|370|371|372|373|374|375|376|377|378|380|381|382|383|385|386|387|389|420|421|423|500|501|502|503|504|505|506|507|508|509|590|591|592|593|594|595|596|597|598|599|670|672|673|674|675|676|677|678|679|680|681|682|683|685|686|687|688|689|690|691|692|850|852|853|855|856|880|886|960|961|962|963|964|965|966|967|968|970|971|972|973|974|975|976|977|992|993|994|995|996|998)[0-9]+', CHAR(92 USING utf8mb4), 'z'), 'c')) THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Nom, prenom ou telephone international invalide';
+    END IF;
+    IF NEW.date_obtention_permis IS NULL OR NEW.date_obtention_permis > CURDATE()
+        OR NEW.date_expiration_permis <= NEW.date_obtention_permis THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Dates du permis invalides';
+    END IF;
+    SELECT COUNT(*) INTO invalides FROM contrat
+        WHERE id_client=OLD.id_client AND statut IN ('PLANIFIE','EN_COURS')
+        AND (DATE_ADD(NEW.date_obtention_permis, INTERVAL 2 YEAR) IS NULL
+          OR DATE_ADD(NEW.date_obtention_permis, INTERVAL 2 YEAR) > DATE(date_debut_prevue)
+          OR NEW.date_expiration_permis < DATE(date_fin_prevue)) FOR UPDATE;
+    IF invalides > 0 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Permis incompatible avec un contrat engage';
+    END IF;
+END$$
+
+CREATE TRIGGER motora_contrat_insert
+BEFORE INSERT ON contrat FOR EACH ROW
+BEGIN
+    DECLARE permis_obtention DATE;
+    DECLARE permis_expiration DATE;
+    DECLARE profil_valide BOOLEAN DEFAULT FALSE;
+        SELECT date_obtention_permis, date_expiration_permis,
+            (REGEXP_LIKE(nom, CONCAT('^', CHAR(92 USING utf8mb4), 'p{L}{1,20}', CHAR(92 USING utf8mb4), 'z'), 'c')
+        AND REGEXP_LIKE(prenom, CONCAT('^', CHAR(92 USING utf8mb4), 'p{L}{1,20}', CHAR(92 USING utf8mb4), 'z'), 'c')
+        AND CHAR_LENGTH(telephone) <= 16
+        AND REGEXP_LIKE(telephone, CONCAT('^[+](1|7|20|27|30|31|32|33|34|36|39|40|41|43|44|45|46|47|48|49|51|52|53|54|55|56|57|58|60|61|62|63|64|65|66|81|82|84|86|90|91|92|93|94|95|98|211|212|213|216|218|220|221|222|223|224|225|226|227|228|229|230|231|232|233|234|235|236|237|238|239|240|241|242|243|244|245|246|247|248|249|250|251|252|253|254|255|256|257|258|260|261|262|263|264|265|266|267|268|269|290|291|297|298|299|350|351|352|353|354|355|356|357|358|359|370|371|372|373|374|375|376|377|378|380|381|382|383|385|386|387|389|420|421|423|500|501|502|503|504|505|506|507|508|509|590|591|592|593|594|595|596|597|598|599|670|672|673|674|675|676|677|678|679|680|681|682|683|685|686|687|688|689|690|691|692|850|852|853|855|856|880|886|960|961|962|963|964|965|966|967|968|970|971|972|973|974|975|976|977|992|993|994|995|996|998)[0-9]+', CHAR(92 USING utf8mb4), 'z'), 'c'))
+        INTO permis_obtention, permis_expiration, profil_valide
+        FROM client WHERE id_client=NEW.id_client FOR UPDATE;
+        IF NOT profil_valide OR permis_obtention IS NULL OR permis_expiration IS NULL
+            OR permis_obtention > CURDATE() OR permis_expiration <= permis_obtention
+            OR DATE_ADD(permis_obtention, INTERVAL 2 YEAR) IS NULL
+            OR DATE_ADD(permis_obtention, INTERVAL 2 YEAR) > DATE(NEW.date_debut_prevue)
+            OR permis_expiration < DATE(NEW.date_fin_prevue) THEN
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Client ou permis incompatible avec la periode de location';
+        END IF;
+END$$
+
 CREATE TRIGGER motora_contrat_guard
 BEFORE UPDATE ON contrat FOR EACH ROW
 BEGIN
+    DECLARE permis_obtention DATE;
+    DECLARE permis_expiration DATE;
+    DECLARE profil_valide BOOLEAN DEFAULT FALSE;
+    -- Une clôture ou annulation reste possible pour ne pas bloquer un retour réel.
+    IF NEW.statut IN ('PLANIFIE','EN_COURS') THEN
+        SELECT date_obtention_permis, date_expiration_permis,
+            (REGEXP_LIKE(nom, CONCAT('^', CHAR(92 USING utf8mb4), 'p{L}{1,20}', CHAR(92 USING utf8mb4), 'z'), 'c')
+        AND REGEXP_LIKE(prenom, CONCAT('^', CHAR(92 USING utf8mb4), 'p{L}{1,20}', CHAR(92 USING utf8mb4), 'z'), 'c')
+        AND CHAR_LENGTH(telephone) <= 16
+        AND REGEXP_LIKE(telephone, CONCAT('^[+](1|7|20|27|30|31|32|33|34|36|39|40|41|43|44|45|46|47|48|49|51|52|53|54|55|56|57|58|60|61|62|63|64|65|66|81|82|84|86|90|91|92|93|94|95|98|211|212|213|216|218|220|221|222|223|224|225|226|227|228|229|230|231|232|233|234|235|236|237|238|239|240|241|242|243|244|245|246|247|248|249|250|251|252|253|254|255|256|257|258|260|261|262|263|264|265|266|267|268|269|290|291|297|298|299|350|351|352|353|354|355|356|357|358|359|370|371|372|373|374|375|376|377|378|380|381|382|383|385|386|387|389|420|421|423|500|501|502|503|504|505|506|507|508|509|590|591|592|593|594|595|596|597|598|599|670|672|673|674|675|676|677|678|679|680|681|682|683|685|686|687|688|689|690|691|692|850|852|853|855|856|880|886|960|961|962|963|964|965|966|967|968|970|971|972|973|974|975|976|977|992|993|994|995|996|998)[0-9]+', CHAR(92 USING utf8mb4), 'z'), 'c'))
+        INTO permis_obtention, permis_expiration, profil_valide
+        FROM client WHERE id_client=NEW.id_client FOR UPDATE;
+        IF NOT profil_valide OR permis_obtention IS NULL OR permis_expiration IS NULL
+            OR permis_obtention > CURDATE() OR permis_expiration <= permis_obtention
+            OR DATE_ADD(permis_obtention, INTERVAL 2 YEAR) IS NULL
+            OR DATE_ADD(permis_obtention, INTERVAL 2 YEAR) > DATE(NEW.date_debut_prevue)
+            OR permis_expiration < DATE(NEW.date_fin_prevue) THEN
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Client ou permis incompatible avec la periode de location';
+        END IF;
+    END IF;
     IF OLD.statut <> 'PLANIFIE' AND (
         NEW.id_client <> OLD.id_client OR NEW.id_vehicule <> OLD.id_vehicule
         OR NEW.date_debut_prevue <> OLD.date_debut_prevue OR NEW.date_fin_prevue <> OLD.date_fin_prevue

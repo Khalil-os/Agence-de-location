@@ -13,9 +13,19 @@ class SQLScripts(unittest.TestCase):
     def test_triggers_and_views(self):
         commands=self.read("03_vues_alertes.sql")
         triggers=[s for s in commands if s.startswith("CREATE TRIGGER")]
-        self.assertEqual(len(triggers),5)
+        self.assertEqual(len(triggers),8)
         self.assertTrue(all(s.endswith("END") for s in triggers))
         self.assertEqual(sum(s.startswith("CREATE OR REPLACE VIEW") for s in commands),3)
+    def test_client_schema(self):
+        ddl=" ".join(self.read("Creation du database.sql"))
+        self.assertIn("date_obtention_permis DATE NOT NULL",ddl)
+        self.assertIn("nom VARCHAR(20) NOT NULL",ddl)
+        self.assertIn("telephone VARCHAR(16) NOT NULL",ddl)
+        triggers=" ".join(self.read("03_vues_alertes.sql"))
+        self.assertIn("DATE_ADD(permis_obtention, INTERVAL 2 YEAR)",triggers)
+        self.assertIn("motora_client_update",triggers)
+        self.assertIn("motora_contrat_insert",triggers)
+
     def test_seed_transaction(self):
         commands=self.read("02_insert.sql")
         self.assertIn("START TRANSACTION",commands)

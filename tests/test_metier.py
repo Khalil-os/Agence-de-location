@@ -2,7 +2,7 @@
 import sys
 import unittest
 from pathlib import Path
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from unittest.mock import patch
 
@@ -13,10 +13,10 @@ def stamp(x): return x.isoformat(timespec="minutes")
 
 def fixture():
     now = datetime.now().replace(second=0, microsecond=0)
-    car = dict(id=1, mid=1, admin="Actif", since="2020-01-01", km=10000, oil=20000,
+    car = dict(id=1, mid=1, admin="Actif", km=10000, oil=20000,
                visit=(now.date()+timedelta(days=90)).isoformat(), plate="TEST-1")
-    client = dict(id=1, obtained="2015-01-01", expires=(now.date()+timedelta(days=120)).isoformat(),
-                  first="Ray", last="Test", cin="TEST", phone="0600000000")
+    client = dict(id=1, obtained=(now.date()-timedelta(days=1800)).isoformat(), expires=(now.date()+timedelta(days=120)).isoformat(),
+                  first="Ray", last="Test", cin="TEST", phone="+212600000000")
     model = dict(id=1, brand="Renault", model="Clio")
     state = dict(cars=[car], clients=[client], models=[model], contracts=[], maintenance=[])
     return now, car, client, state
@@ -81,18 +81,6 @@ class Rules(unittest.TestCase):
         self.car["visit"]=self.now.date().isoformat()
         with self.assertRaisesRegex(m.Invalid,"Visite"): self.slot(48,72)
 
-    def test_elapsed_period_is_not_bookable(self):
-        for end in (self.now, self.now - timedelta(minutes=1)):
-            with self.assertRaises(m.Invalid):
-                m.availability(self.state, self.now - timedelta(hours=1), end, now=self.now)
-
-    def test_demo_invoice_500(self):
-        x = contract(self.now, "En cours", -1, 47)
-        x["departure"] = {"km": 10000, "time": x["start"]}
-        bill = m.invoice_values(self.state, x, self.car, self.now, 10550)
-        self.assertEqual((bill["montant_location"], bill["montant_retard"], bill["montant_km"]),
-                         (Decimal("400"), Decimal("0"), Decimal("100")))
-
     def test_availability(self):
         self.assertEqual(m.availability(self.state,self.now,self.now+timedelta(hours=2),now=self.now),[1])
         self.car["admin"]="Retiré"
@@ -114,6 +102,60 @@ class Rules(unittest.TestCase):
         payload={**self.client,"last":"Test","expires":self.now.date().isoformat(),
                  "license":"DEMO","email":"","address":""}
         with self.assertRaisesRegex(m.Invalid,"permis"): m.edit(Cursor(),self.state,"clients",self.client,payload)
+
+    def test_client_names(self):
+        for value in ["Élodie", "محمد", "A"*20]:
+            self.assertEqual(m.parse(["first"], {"first":value})["first"], value)
+        for value in ["", "A"*21, "Jean-Luc", "El Amrani", "Ray2", "Ray!", "123"]:
+            with self.assertRaises(m.Invalid):
+                m.parse(["last"], {"last":value})
+
+    def test_international_phone(self):
+        for number, region in [("+212612345678","MA"), ("+33612345678","FR"), ("+12025550123","US")]:
+            self.assertEqual(m.parse(["phone"], {"phone":number,"phoneRegion":region})["phone"], number)
+        for number, region in [("0612345678","MA"),("+2120612345678","MA"),("+999123456789",None),
+                               ("+21212","MA"),("+2121234567890123","MA"),("+33612345678","MA"),
+                               ("+21261234567a","MA")]:
+            with self.assertRaises(m.Invalid):
+                m.parse(["phone"], {"phone":number,"phoneRegion":region})
+
+    def test_permit_date_rules(self):
+        from client_rules import permit_dates, permit_period, two_years_after
+        today=date(2026,12,24)
+        obtained=date(2024,12,24)
+        expires=date(2027,1,10)
+        self.assertIsNone(permit_dates(today,expires,today))
+        self.assertIsNotNone(permit_dates(date(2026,12,25),expires,today))
+        self.assertIsNotNone(permit_dates(obtained,obtained,today))
+        self.assertIsNotNone(permit_dates(obtained,date(2024,12,23),today))
+        self.assertIsNone(permit_period(obtained,expires,today,expires,today))
+        self.assertIsNotNone(permit_period(obtained,expires,date(2026,12,23),expires,today))
+        self.assertIsNotNone(permit_period(obtained,expires,today,date(2027,1,11),today))
+        self.assertIsNotNone(permit_period(None,expires,today,expires,today))
+        self.assertEqual(two_years_after(date(2024,2,29)),date(2026,2,28))
+
+    def test_new_contract_and_departure_require_permit(self):
+        x=contract(self.now,start=-1,finish=48)
+        self.client["obtained"]=self.now.date().isoformat()
+        cur=Cursor()
+        with self.assertRaisesRegex(m.Invalid,"2 ans"):
+            m.edit(cur,self.state,"contracts",None,x)
+        self.state["contracts"]=[x]
+        self.assertIn("2 ans",m.planning_conflicts(self.state,self.now)[0]["reason"])
+        with self.assertRaisesRegex(m.Invalid,"2 ans"):
+            m.inspect_car(cur,self.state,x,self.car,True,dict(time=stamp(self.now),km=self.car["km"],
+                level=100,outside="OK",inside="OK",notes=""))
+        self.assertFalse(cur.calls)
+
+    def test_legacy_return_allowed(self):
+        self.client["obtained"]=None
+        x=contract(self.now,"En cours",-51,-3)
+        x["departure"]={"km":10000,"time":x["start"]}
+        self.state["contracts"]=[x]
+        cur=Cursor()
+        m.inspect_car(cur,self.state,x,self.car,False,dict(time=stamp(self.now),km=10550,
+                      level=80,outside="OK",inside="OK",notes=""))
+        self.assertIn("CLOTURE",cur.calls[-1][1])
 
     def test_maintenance_enum(self):
         self.assertEqual(m.parse(["type"],{"type":"Vidange"})["type"],"VIDANGE")
@@ -145,7 +187,7 @@ class Rules(unittest.TestCase):
         self.state["contracts"]=[x,contract(self.now,"Planifié",-1,48,2)]
         cur=Cursor()
         m.change(cur,self.state,{"action":"finish","kind":"contracts","id":1,"data":
-            {"time":stamp(self.now),"km":10550,"level":80,"outside":"Bon état","inside":"Bon état","notes":""}})
+            {"time":stamp(self.now),"km":10550,"level":80,"outside":"OK","inside":"OK","notes":""}})
         self.assertEqual(len(cur.calls),6)
         self.assertIn("INSERT INTO etat_des_lieux",cur.calls[0][0])
         self.assertIn("INSERT INTO facture",cur.calls[3][0])

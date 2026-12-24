@@ -1,23 +1,6 @@
-# Motora v2.2 — Agence de location de véhicules
+# Motora v2 — Agence de location de véhicules
 
-**Projet n°2 — Systèmes d'information (Merise) et bases de données.** Version révisée de l'application originale. Interface, identité visuelle, Flask/Waitress, JavaScript et MySQL conservés. 9 entités métier, 87 colonnes physiques dont une générée, 3 vues et 5 déclencheurs.
-
-[Start here — setup, first rental and code walkthrough](START-HERE.md)
-
-## Passage de la version 2.1 à la version 2.2
-
-1. Arrêter le serveur Motora et sauvegarder la base MySQL. Extraire le ZIP dans un nouveau dossier.
-2. Utiliser le compte MySQL d’installation avec les droits ALTER, CREATE, TRIGGER et de gestion des vues. Au besoin, lancer `python "back end/lancer.py" --configurer` pour changer de compte.
-3. Ouvrir **Mise-a-jour-Motora.cmd** une fois. Le lanceur ajoute les colonnes manquantes, actualise les vues et les déclencheurs, puis démarre le serveur sans charger de données de démonstration. Pour les prochains démarrages, utiliser **Lancer Motora.cmd**.
-4. Dans **Clients → Modifier**, compléter la date réelle d’obtention du permis des anciens clients. Les anciennes fiches sans date restent consultables. Les retours restent possibles. Vérifier les anciens dommages manuellement, car les anciens commentaires libres ne sont pas reclassés automatiquement.
-
-## Location et remise en état
-
-Le client peut louer dès le deuxième anniversaire de son permis au début prévu, avec une validité couvrant la fin prévue. Par exemple, un permis obtenu le 24/12/2024 permet de louer à partir du 24/12/2026. Pour le 29 février, le seuil retenu est le 28 février deux ans après.
-
-Au retour, sélectionner les deux états. Deux mentions **Bon état** permettent la remise à disposition sous réserve des autres contrôles. Tout autre choix clôture et facture normalement le contrat mais immobilise la voiture. Préciser les dommages dans **Observations**.
-
-Dans **Alertes**, ouvrir **Réparation** puis planifier, démarrer et terminer l’intervention. Répondre **Oui** à la question « Véhicule remis en bon état ? » uniquement après contrôle. **Non** conserve le blocage. Une vidange ou une annulation ne lève pas le blocage. Si une réservation existante gêne la réparation, la réaffecter ou la replanifier.
+**Projet n°2 — Systèmes d'information (Merise) et bases de données.** Version révisée de l'application originale. Interface, identité visuelle, Flask/Waitress, JavaScript et MySQL conservés. 9 entités métier, 86 colonnes physiques dont une générée, 3 vues et 8 déclencheurs.
 
 ## Démarrage sous Windows
 
@@ -42,6 +25,16 @@ python "back end/lancer.py" --demo
 
 Si le port 5050 est occupé par l'ancienne version, arrêter son serveur d'abord. Les fichiers image sont présents dans les formats attendus.
 
+## Mise à jour des clients — règles de cohérence
+
+Arrêter Motora, puis sauvegarder la base (voir plus bas). Depuis la racine du projet mis à jour, exécuter avec le compte MySQL d'installation :
+
+    python "back end/lancer.py" --init
+
+Le lanceur met à jour les dépendances du venv, ajoute date_obtention_permis si nécessaire et installe les déclencheurs. Aucune suppression des clients ou contrats. La date reste inconnue (NULL) sur les anciennes fiches et les anciens noms/téléphones sont conservés sans troncature ; les corriger manuellement. Les anciennes largeurs SQL sont conservées mais les triggers contrôlent les nouvelles écritures. Une fiche non conforme est signalée et ne permet ni nouvelle réservation ni départ. Replanifier ou annuler un contrat planifié incompatible avant régularisation ; un retour réel et sa facturation restent possibles. Utiliser le compte MySQL d'installation, puis reprendre le compte applicatif à privilèges limités. En cas d'échec de la migration, ne pas démarrer Motora avant correction.
+
+Téléphone : sélection du pays/indicatif puis numéro national sans préfixe de sortie. phonenumbers valide le plan de numérotation de 245 régions ; il ne vérifie pas l'attribution réelle de la ligne. Stockage E.164 : +212612345678, 15 chiffres maximum hors signe +. Le numéro international seul est conservé, y compris pour les pays partageant un indicatif. Nom/prénom : 1 à 20 lettres Unicode sans espaces, traits d'union, apostrophes ni chiffres. Obtention au plus tard aujourd'hui ; expiration strictement après obtention ; début au moins deux années calendaires après obtention ; fin au plus tard le jour d'expiration inclus. Le 29 février + 2 ans donne le 28 février de l'année cible non bissextile. Le contrôle SQL couvre les dates, les noms, les indicatifs et la structure du numéro ; le serveur contrôle en plus le plan national.
+
 ## Configuration à privilégèges limités
 
 Le compte d'installation MySQL et le compte du site sont distincts. Pour une utilisation régulière, ne pas conserver un compte SQL administrateur dans la configuration du site : après l'installation, créer un utilisateur SQL dédié, par exemple en exécutant dans MySQL Workbench **avec un compte administrateur** (adapter le nom d'hôte et remplacer le mot de passe fictif avant exécution) :
@@ -52,15 +45,6 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON agence_location_v2.* TO 'motora_app'@'lo
 ```
 
 Arrêter le serveur et exécuter `python "back end/lancer.py" --configurer` avec ce compte. La configuration est chiffrée par DPAPI dans `%LOCALAPPDATA%\MotoraV2`; le mot de passe du site est haché. Réserver les opérations `--init` et `--demo` au compte d'installation et à un serveur arrêté.
-
-## Correctifs de la version 2.1
-
-- Le compteur est verrouillé dans la fiche véhicule pendant une location ou une maintenance en cours. Utilisez le formulaire de retour ou de fin d’intervention pour saisir le relevé réel.
-- Une location ou une maintenance doit commencer au plus tôt le jour de la mise en circulation. La modification de cette date respecte les opérations enregistrées.
-- Après la fin prévue, une opération encore planifiée ne peut plus démarrer. Elle figure dans **Alertes** après actualisation et ne bloque plus le véhicule. Utilisez **Modifier** pour la replanifier ou **Annuler** pour conserver la trace. Une opération déjà en cours reste bloquante jusqu’au retour ou à la fin réelle.
-- Renseignez les échéances à la création du véhicule. Ensuite, seule la clôture d’une vidange ou d’une visite technique modifie l’échéance correspondante dans l’application.
-- La recherche utilise les valeurs des fiches, y compris les noms et adresses contenant un caractère &.
-- Le schéma MySQL reste inchangé. Les corrections s’appliquent aux nouvelles saisies. Elles ne recalculent aucune facture existante.
 
 ## Parcours métier
 
@@ -76,7 +60,7 @@ Exemple de contrôle : location prévue de 48 h à 200 MAD/j, forfait 500 km, 55
 
 | Pièce | Contenu |
 |---|---|
-| [Règles de gestion](documentation/regles-de-gestion.md) | RG01–RG26, choix explicites |
+| [Règles de gestion](documentation/regles-de-gestion.md) | RG01–RG29, choix explicites |
 | [Dictionnaire](documentation/dictionnaire.md) | Signification, types, contraintes, unité et données historiques |
 | [MCD](documentation/MCD.png) · [MLD](documentation/MLD.png) · [MPD](documentation/MPD.png) | Diagrammes actualisés; sources DOT et PDF vectoriels inclus |
 | [Création](database/Creation%20du%20database.sql) | 9 tables, clés, contraintes, index, InnoDB |
@@ -85,7 +69,7 @@ Exemple de contrôle : location prévue de 48 h à 200 MAD/j, forfait 500 km, 55
 | [Changements](documentation/CHANGEMENTS.md) | Corrections et périmètre |
 | [Validation](documentation/VALIDATION.md) | Tests exécutés et tests restant à effectuer |
 
-L'ordre d'installation SQL est création → vues et triggers → insertion facultative. Exécuter les scripts entiers via l'installateur ou MySQL Workbench. Ne pas exécuter l'installation pendant l'utilisation de l'application.
+L'ordre d'installation SQL est création → migration éventuelle par l'installateur → vues et triggers → insertion facultative. Exécuter les scripts entiers via l'installateur ou MySQL Workbench. Ne pas exécuter l'installation pendant l'utilisation de l'application.
 
 ## Architecture
 
@@ -129,7 +113,7 @@ Arrêter Motora. Utiliser `mysqldump` avec le compte de sauvegarde; la commande 
 cmd /c "mysqldump -u root -p --single-transaction --triggers --no-tablespaces agence_location_v2 > motora_v2_backup.sql"
 ```
 
-Conserver la sauvegarde dans un dossier protégé, hors du dépôt. Pour contrôler une restauration, créer d'abord une base de test distincte (ex. `motora_restore_test`) puis importer le fichier dans cette base; ne pas restaurer sur une base de travail sans sauvegarde ni vérification. Vérifier les 9 tables, 3 vues, 5 triggers et les compteurs. Vérifier les clauses DEFINER et privilèges sur la machine de destination.
+Conserver la sauvegarde dans un dossier protégé, hors du dépôt. Pour contrôler une restauration, créer d'abord une base de test distincte (ex. `motora_restore_test`) puis importer le fichier dans cette base; ne pas restaurer sur une base de travail sans sauvegarde ni vérification. Vérifier les 9 tables, 3 vues, 8 triggers et les compteurs. Vérifier les clauses DEFINER et privilèges sur la machine de destination.
 
 ## Limites et choix
 
