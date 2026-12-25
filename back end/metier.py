@@ -316,7 +316,7 @@ def overlaps(start, finish, left, right):
     return start < right and left < finish
 
 
-RETURN_CHOICES = {
+INSPECTION_CHOICES = {
     "outside": ("Bon état", "Rayure", "Bosse", "Vitre cassée", "Accident", "Autre dommage"),
     "inside": ("Bon état", "Tache", "Siège déchiré", "Équipement cassé", "Autre dommage"),
 }
@@ -503,6 +503,10 @@ def edit(cur, state, kind, old, data):
 
 def inspect_car(cur, state, x, car, starting, data):
     v = parse(COLUMNS["inspection"], data)
+    # Les deux constats utilisent le même vocabulaire ; la réparation reste une règle du retour.
+    for key, choices in INSPECTION_CHOICES.items():
+        require(v[key] in choices,
+                "Sélectionnez les deux états du véhicule " + ("au départ." if starting else "au retour."))
     require(v["time"] <= datetime.now(), "Date réelle dans le futur.")
     require(v["km"] >= car["km"], "Le kilométrage ne peut pas diminuer.")
     finish = datetime.fromisoformat(x["finish"])
@@ -523,8 +527,6 @@ def inspect_car(cur, state, x, car, starting, data):
             "Retour antérieur au départ.",
         )
         require(v["km"] >= x["departure"]["km"], "Kilométrage inférieur au départ.")
-        for key, choices in RETURN_CHOICES.items():
-            require(v[key] in choices, "Sélectionnez les deux états du véhicule au retour.")
     # Le fait réel doit être enregistré même si le retour chevauche une prochaine réservation.
     record(cur, "etat_des_lieux", dict(**mapped("inspection", v),
            id_contrat=x["id"], type_etat="DEPART" if starting else "RETOUR"))
@@ -542,7 +544,7 @@ def inspect_car(cur, state, x, car, starting, data):
         record(cur, "facture", dict(invoice,
             numero_facture=f"FAC-{date.today().year}-{x['id']:05d}", id_contrat=x["id"]))
     vehicle = {"kilometrage_actuel": v["km"]}
-    if not starting and any(v[k] != "Bon état" for k in RETURN_CHOICES):
+    if not starting and any(v[k] != "Bon état" for k in INSPECTION_CHOICES):
         vehicle["reparation_requise"] = 1
     record(cur, "vehicule", vehicle, car["id"])
     record(cur, "contrat", {"statut": "EN_COURS" if starting else "CLOTURE"}, x["id"])

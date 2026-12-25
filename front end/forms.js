@@ -82,13 +82,14 @@ function phoneField(data) {
     '"><small>15 chiffres maximum avec l’indicatif. Ex. Maroc : 612345678 (sans 0 initial).</small></label>'
 }
 
-const returnOptions = {
+const inspectionOptions = {
   outside: ['Bon état', 'Rayure', 'Bosse', 'Vitre cassée', 'Accident', 'Autre dommage'],
   inside: ['Bon état', 'Tache', 'Siège déchiré', 'Équipement cassé', 'Autre dommage']
 }
 
 function field(k, v, step) {
-  const options = k === 'restored' ? ['Oui', 'Non'] : step === 'arrival' && returnOptions[k]
+  const options = k === 'restored' ? ['Oui', 'Non'] :
+    ['departure', 'arrival'].includes(step) && inspectionOptions[k]
   if (options) return '<label>' + labels[k] + '<select required name="' + k +
     '"><option value="">Choisir…</option>' + options.map(t => '<option>' + esc(t) + '</option>').join('') +
     '</select></label>'
@@ -396,6 +397,8 @@ function processStep(k, id, start) {
     oil: c.km + 10000,
     visit: day(365)
   }, step === 'arrival' ? 'Clôturer et facturer' : 'Valider', v => {
+    if (step !== 'done' && Object.keys(inspectionOptions).some(key => !inspectionOptions[key].includes(v[key])))
+      return 'Sélectionnez les deux états du véhicule.'
     if (v.km < c.km) return 'Minimum requis · ' + num(c.km) + ' km'
     if ((v.time || v.actual) > now()) return 'La date réelle ne peut pas être dans le futur.'
     if (step === 'done') {
@@ -406,13 +409,20 @@ function processStep(k, id, start) {
     else if (!start && v.time < x.departure.time) return 'Retour antérieur au départ.'
     return commit(start ? 'start' : 'finish', k, id, v, step === 'arrival' ? 'invoices' : k)
   }, step)
-  if (step === 'arrival') {
+  if (step === 'departure' || step === 'arrival') {
     const hint = inspectionForm.querySelector('#hint')
     inspectionForm.onchange = () => {
       const values = ['inside', 'outside'].map(key => inspectionForm.elements[key].value)
-      hint.textContent = values.some(t => t && t !== 'Bon état')
-        ? 'Véhicule immobilisé après facturation. Planifiez une réparation depuis les alertes.'
-        : 'Vérifiez l’intérieur et l’extérieur avant de clôturer.'
+      const damage = values.some(t => t && t !== 'Bon état')
+      if (step === 'departure') {
+        hint.textContent = damage
+          ? 'Dommage déjà présent : précisez-le dans les observations et vérifiez le véhicule avant la remise des clés.'
+          : 'Vérifiez l’intérieur et l’extérieur avant la remise des clés.'
+      } else {
+        hint.textContent = damage
+          ? 'Véhicule immobilisé après facturation. Planifiez une réparation depuis les alertes.'
+          : 'Vérifiez l’intérieur et l’extérieur avant de clôturer.'
+      }
     }
     inspectionForm.onchange()
   }

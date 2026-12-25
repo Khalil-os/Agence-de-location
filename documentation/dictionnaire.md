@@ -115,13 +115,14 @@ Types physiques MySQL, signification métier et contraintes de colonnes. Les ré
 | `date_heure` | Instant du constat | `DATETIME` | NOT NULL |
 | `kilometrage` | Compteur relevé, km | `INT` | NOT NULL CHECK (kilometrage >= 0) |
 | `niveau_carburant` | Niveau de carburant, % | `TINYINT UNSIGNED` | NOT NULL CHECK (niveau_carburant BETWEEN 0 AND 100) |
-| `etat_exterieur` | Description de la carrosserie | `TEXT` | NOT NULL |
-| `etat_interieur` | Description de l’habitacle | `TEXT` | NOT NULL |
+| `etat_exterieur` | État extérieur du véhicule | `TEXT` | NOT NULL ; choix applicatifs communs au départ et au retour |
+| `etat_interieur` | État de l’habitacle | `TEXT` | NOT NULL ; choix applicatifs communs au départ et au retour |
 | `observations` | Informations complémentaires | `TEXT` | Facultatif |
 | `id_contrat` | Identifiant du contrat (ou référence au contrat) | `INT` | FK · NOT NULL |
 
 - FK `id_contrat` → `contrat.id_contrat`, ON DELETE RESTRICT / ON UPDATE RESTRICT.
 - UNIQUE (id_contrat, type_etat).
+- Valeurs applicatives obligatoires pour tout nouveau constat DEPART ou RETOUR : extérieur — Bon état, Rayure, Bosse, Vitre cassée, Accident, Autre dommage ; intérieur — Bon état, Tache, Siège déchiré, Équipement cassé, Autre dommage. Le serveur rejette les valeurs absentes ou hors liste. Le champ observations reste facultatif. Les historiques en texte libre sont conservés ; le type SQL reste TEXT. Un état différent de « Bon état » au retour déclenche RG30, indépendamment de l’état initial ; le départ ne déclenche pas automatiquement de réparation.
 
 ## PENALITE
 

@@ -122,7 +122,7 @@ def main():
             print("PASS : verrou MySQL + second créneau refusé.")
 
             st=snapshot(cur); car=next(x for x in st["cars"] if x["id"]==16)
-            obs=dict(time=stamp(now),km=car["km"],level=90,outside="Bon état",inside="Propre",notes="")
+            obs=dict(time=stamp(now),km=car["km"],level=90,outside="Bon état",inside="Bon état",notes="")
             change(cur,st,dict(kind="contracts",action="start",id=cid,data=obs));cn.commit()
             # Clôture suivie d'un rollback volontaire, puis réessai.
             returned=dict(obs,inside="Bon état",km=car["km"]+550)

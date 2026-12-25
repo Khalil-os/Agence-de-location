@@ -45,7 +45,7 @@ class RentalRules(unittest.TestCase):
         self.assertNotIn("reparation_requise", self.cur.calls[-2][0])
 
     def test_damage_closes_and_blocks(self):
-        for key, choices in m.RETURN_CHOICES.items():
+        for key, choices in m.INSPECTION_CHOICES.items():
             for damage in choices[1:]:
                 cur = Cursor()
                 m.inspect_car(cur, self.s, self.x, self.car, False, dict(self.obs, **{key:damage}))

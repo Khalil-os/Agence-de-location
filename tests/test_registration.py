@@ -58,6 +58,9 @@ class Registration(unittest.TestCase):
                 self.assertIn("'"+marker+"'",migration)
         self.assertEqual(len([r for r in sql.splitlines() if "SELECT 'RETOUR'" in r
                               and "'Bon état', 'Bon état'" in r]),18)
+        departures = [r for r in sql.splitlines() if "SELECT 'DEPART'" in r]
+        self.assertEqual(len(departures), 25)
+        self.assertFalse(any("'Propre'" in r for r in departures))
 
     def test_sql_guards(self):
         from pathlib import Path

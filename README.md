@@ -64,6 +64,10 @@ Les jours antérieurs à aujourd'hui sont grisés et désactivés dans le planni
 
 Pour appliquer ce correctif cumulatif à v2.3, arrêter Motora, sauvegarder la base, remplacer les fichiers et exécuter **Mise-a-jour-Motora.cmd** une fois avec le compte MySQL d'installation, afin de mettre à jour les déclencheurs sans supprimer les données existantes. Rafraîchir ensuite la page (Ctrl+F5). Tests : `node tests/test_frontend.js` et `node tests/test_planning_form.js`.
 
+## États des lieux — départ et retour
+
+Les deux formulaires exigent les mêmes listes pour l’extérieur et l’intérieur, avec validation côté serveur. Les observations servent à préciser les dommages déjà présents ou constatés au retour. Un dommage enregistré au départ est un constat initial : il ne déclenche ni facture ni immobilisation automatique. RG12 exige ces choix à chaque nouveau constat. RG30 déclenche le blocage si au moins un état au retour est différent de « Bon état », même si le dommage figurait déjà au départ. Une réparation clôturée avec confirmation positive de remise en état lève ce blocage ; les autres contrôles de disponibilité restent valables. Les constats historiques en texte libre restent consultables. Pas de migration de la base nécessaire pour le correctif. Pour tester les formulaires : `node tests/test_inspection_form.js`. Le test navigateur optionnel `python tests/smoke_inspection.py` utilise Playwright/Chromium et une API simulée.
+
 ## Parcours métier
 
 - **Parc :** rechercher une période dans Véhicules. Le résultat provient désormais de l'API serveur; les locations ou maintenances qui se chevauchent, les échéances critiques et les véhicules non actifs sont exclus.
