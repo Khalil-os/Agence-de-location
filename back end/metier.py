@@ -375,8 +375,15 @@ def check_slot(state, car, start, finish, old=None, starting=False, rental=True,
         require(not overlaps(start, finish, left, right), "Le véhicule est occupé sur cette période.")
 
 
-def availability(state, start, finish, rental=True, now=None):
+def validate_period(start, finish, now):
     require(start < finish, "La fin doit suivre le début.")
+    require(start.date() >= now.date(),
+            "Le début prévu ne peut pas être antérieur à aujourd’hui.")
+
+
+def availability(state, start, finish, rental=True, now=None):
+    now = now or datetime.now()
+    validate_period(start, finish, now)
     available = []
     for car in state["cars"]:
         try:
@@ -459,6 +466,10 @@ def edit(cur, state, kind, old, data):
     if kind == "cars":
         find(state, "models", v["mid"])
         require(v["since"] <= date.today(), "Mise en circulation future.")
+        if not old and v["visit"]:
+            require(v["visit"] >= now.date(), "La prochaine visite ne peut pas être passée.")
+        if v["visit"]:
+            require(v["visit"] >= v["since"], "La visite précède la mise en circulation.")
         if old:
             require(v["km"] >= old["km"], "Le kilométrage ne peut pas diminuer.")
             operations = [x for x in state["contracts"] + state["maintenance"]
@@ -489,9 +500,7 @@ def edit(cur, state, kind, old, data):
                     require(not reason, "Contrat engagé : " + str(reason))
     if kind in ("contracts", "maintenance"):
         require(v["finish"] > now, "La période est déjà terminée.")
-        if kind == "contracts":
-            require(v["start"].date() >= now.date(),
-                    "Le début de la location ne peut pas être antérieur à aujourd’hui.")
+        validate_period(v["start"], v["finish"], now)
         check_slot(state, find(state, "cars", v["car"]), v["start"], v["finish"], old,
                    rental=kind == "contracts", now=now)
         if kind == "contracts":
@@ -516,6 +525,7 @@ def inspect_car(cur, state, x, car, starting, data):
         require(datetime.fromisoformat(x["start"]).date() >= date.fromisoformat(car["since"]),
                 "Corrigez la période antérieure à la mise en circulation.")
         check_slot(state, car, v["time"], finish, x, True)
+        require(v["time"].date() >= date.today(), "Le départ ne peut pas être antérieur à aujourd’hui.")
         require(v["km"] < car["oil"], "Vidange échue au kilométrage de départ.")
         reason = rental_reason(find(state, "clients", x["client"]),
                                datetime.fromisoformat(x["start"]), finish)

@@ -33,7 +33,7 @@ commit = (...args) => {changes.push(args);};
 form = (title,keys,data,submit,onSubmit,step) => {
   const hint = {textContent:''};
   formResult={title,keys,submit,onSubmit,step,hint,
-    elements:{inside:{value:''},outside:{value:''}},querySelector:()=>hint};
+    elements:{inside:{value:''},outside:{value:''},time:{value:data.time}},querySelector:()=>hint};
   return formResult;
 };
 const obs={time:now(),km:1000,level:80,outside:'Bon état',inside:'Bon état',notes:'Constat.'};
@@ -56,6 +56,7 @@ assert.equal(changes[0][4],'contracts');
 x.status='En cours'; x.departure={time:x.start,km:1000};
 processStep('contracts',1,false);
 assert.equal(formResult.step,'arrival');
+assert.equal(formResult.elements.time.min,x.departure.time);
 assert.equal(formResult.submit,'Clôturer et facturer');
 formResult.elements.inside.value='Tache';
 formResult.onchange();

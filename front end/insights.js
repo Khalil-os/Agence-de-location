@@ -28,6 +28,29 @@ function finances() {
       'Voir les impayés', 'link') + '</div></div></article></div>'
 }
 
+function rentalCounts(contracts) {
+  const counts = new Map()
+  for (const x of contracts) {
+    if (x.status !== 'En cours' && x.status !== 'Clôturé') continue
+    counts.set(x.car, (counts.get(x.car) || 0) + 1)
+  }
+  return counts
+}
+
+function orderCars(cars, order, counts) {
+  if (!order) return
+  const compare = new Intl.Collator('fr', {numeric: true, sensitivity: 'base'}).compare
+  const byBrand = (a, b) => compare(model(a).brand, model(b).brand) ||
+    compare(model(a).model, model(b).model)
+  cars.sort((a, b) => {
+    let difference = 0
+    if (order === 'popular') difference = (counts.get(b.id) || 0) - (counts.get(a.id) || 0)
+    if (order === 'price' || order === 'priceDesc')
+      difference = (model(a).price - model(b).price) * (order === 'price' ? 1 : -1)
+    return difference || byBrand(a, b) * (order === 'brandDesc' ? -1 : 1) || compare(a.plate, b.plate)
+  })
+}
+
 function inventory(allowed = null) {
   const cars = db.cars.filter(c => {
     if (allowed && !allowed.has(c.id)) return false
@@ -36,11 +59,17 @@ function inventory(allowed = null) {
       ' ')
     return text.toLowerCase().includes(query.trim().toLowerCase())
   })
+  const counts = carSort === 'popular' ? rentalCounts(db.contracts) : null
+  orderCars(cars, carSort, counts)
+  $('#fleet-count').textContent = cars.length + (cars.length > 1 ? ' véhicules' : ' véhicule')
   return '<div class="inventory">' + (cars.map(c => {
     const m = model(c)
+    const rentals = counts?.get(c.id) || 0
     return btn('view cars ' + c.id, '<div class="vehicle-head">' + badge(allowed ? 'Disponible sur la période' : state(c)) + '<small>' + esc(c
         .plate) + '</small></div>' +
-      '<div class="studio">' + photo(c) + '</div><h2>' + esc(vehicle(c)) + '</h2>' +
+      '<div class="studio">' + photo(c) + (counts ? '<span class="rental-count">' +
+        rentals + (rentals > 1 ? ' locations' : ' location') + '</span>' : '') +
+      '</div><h2>' + esc(vehicle(c)) + '</h2>' +
       '<small>' + esc([m.category, m.gear, m.fuel].join(' · ')) + '</small>' +
       '<div class="vehicle-foot"><span>' + num(c.km) + ' km</span><strong>' + money(m.price) +
       ' <em>/ j</em></strong></div>', 'card vehicle')

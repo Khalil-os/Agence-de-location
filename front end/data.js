@@ -67,11 +67,28 @@ function conflict(id, start, finish, skip, rental = true, current = now()) {
 // Interdit uniquement les jours antérieurs à aujourd'hui, pas les heures du jour même.
 const isPastRentalDay = (value, current = now()) => Boolean(value) && value.slice(0,10) < current.slice(0,10)
 
-function periodError(start, finish, current = now(), rental = true) {
+// Les heures civiles du formulaire ne dépendent pas du passage à l'heure d'été.
+function shiftAvailabilityMinute(value, delta) {
+  if (!value) return ''
+  const time = Date.parse(value + 'Z')
+  if (!Number.isFinite(time)) return ''
+  const shifted = new Date(time + delta * 60000).toISOString().slice(0, 16)
+  return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(shifted) ? shifted : ''
+}
+
+function boundPeriod(start, finish, current, planning = false) {
+  start.min = current.slice(0, 10) + 'T00:00'
+  const floor = planning ? current : start.min
+  finish.min = shiftAvailabilityMinute(start.value > floor ? start.value : floor, 1)
+  // En planification, la fin préremplie ne doit pas limiter le choix du début.
+  if (!planning) start.max = finish.value > start.min ? shiftAvailabilityMinute(finish.value, -1) : ''
+}
+
+function periodError(start, finish, current = now()) {
   if (!start || !finish) return 'Renseignez les deux dates et heures prévues.'
   if (finish <= start) return 'La fin prévue doit être strictement après le début prévu.'
   if (finish <= current) return 'La fin prévue est déjà passée. Choisissez une date et une heure futures.'
-  if (rental && isPastRentalDay(start, current)) return 'Le début de la location ne peut pas être antérieur à aujourd’hui.'
+  if (isPastRentalDay(start, current)) return 'Le début prévu ne peut pas être antérieur à aujourd’hui.'
   return ''
 }
 
