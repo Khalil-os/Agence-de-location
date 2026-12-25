@@ -1,13 +1,13 @@
 """MCT Motora — planche Merise, opérations et conditions d'émission.
 Régénération : pip install reportlab pymupdf ; python MCT.py
-Source : commit 5d277c2, RG01–RG30 et metier.py.
+Source : version avec pièces d’identité, RG01–RG30 et metier.py.
 """
 from pathlib import Path
 from reportlab.pdfgen import canvas
 from reportlab.lib.colors import HexColor
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
-import fitz, math
+import pymupdf as fitz, math
 import reportlab
 
 HERE=Path(__file__).resolve().parent
@@ -113,13 +113,13 @@ op(x3,ys[0],'O1 - Rechercher les véhicules','Vérifier dates (dès aujourd’hu
 single(x3,ys[1],'Demande d’annulation')
 op(x3,ys[1],'O6 - Annuler une opération','Vérifier que le contrat ou l’entretien\nest planifié ; conserver son historique.','RG11 · RG18','Opération annulée','Annulation refusée')
 single(x3,ys[2],'Demande de gestion\nd’une fiche')
-op(x3,ys[2],'O11 - Gérer les fiches','Vérifier identité, permis, véhicule et dates.\nCréer, modifier ou supprimer la fiche.','RG01–05 · RG09 · RG27–29','Fiche actualisée\nou supprimée','Demande refusée')
+op(x3,ys[2],'O11 - Gérer les fiches','Vérifier pièce, permis, véhicule et dates.\nCréer, modifier ou supprimer la fiche.','RG01–05 · RG09 · RG27–29','Fiche actualisée\nou supprimée','Demande refusée')
 sync(x3,ys[3],None,'Contrôle périodique',gate='OU',pair='Véhicule créé\nou modifié')
 op(x3,ys[3],'O10 - Actualiser les alertes','Vérifier vidange et visite technique.\nOuvrir ou résoudre les alertes.','RG19–21 · RG24','Alerte ouverte\nou résolue','Alertes inchangées',('Évolution','Sans évolution'),'neutral')
 line([(40,1106),(W-40,1106)],EDGE)
 text(40,1131,'Les résultats valides alimentent le traitement suivant par les flèches. Les demandes de recherche, d’annulation et de gestion des fiches sont indépendantes.',15,'R',GREY,'left')
 text(40,1157,'Un retour tardif réel reste enregistré. Un dommage au retour bloque une nouvelle location jusqu’à une réparation avec remise en état confirmée.',15,'R',GREY,'left')
-text(40,1180,'Source : Motora v2.3 - commit 5d277c2 - règles de gestion et metier.py. Niveau conceptuel, sans détail technique.',12.5,'R',GREY,'left')
+text(40,1180,'RG02. Une même pièce ne peut identifier deux clients. Deux pièces de types différents peuvent porter le même numéro.',12.5,'R',GREY,'left')
 c.showPage(); c.save()
 with fitz.open(HERE/'MCT.pdf') as doc:
     doc[0].get_pixmap(matrix=fitz.Matrix(1.7,1.7),alpha=False).save(HERE/'MCT.png')

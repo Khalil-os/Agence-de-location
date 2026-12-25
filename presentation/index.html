@@ -89,7 +89,7 @@
       <button class="primary" data-panel="rules">Lire les 30 règles <i data-icon="right"></i></button>
     </div>
     <div class="lines">
-      <article><small>RG02 · RG09 · RG27–RG29</small><h3>Identité et permis</h3><p>Nom/prénom : 1 à 20 lettres. Téléphone E.164 : indicatif + numéro national, 15 chiffres maximum. Deux ans de permis dès l’inscription et validité jusqu’au jour du retour prévu.</p></article>
+      <article><small>RG02 · RG09 · RG27–RG29</small><h3>Identité et permis</h3><p>L’agent vérifie la pièce et le téléphone. Le permis doit avoir deux ans dès l’inscription et rester valide jusqu’au retour prévu.</p></article>
       <article><small>RG07 · RG08 · RG13</small><h3>Dates des opérations</h3><p>Recherche, location et entretien : début ≥ aujourd’hui, fin &gt; début. Fin future pour la planification. Location le même jour possible.</p></article>
       <article><small>RG05 · RG08 · RG24 · RG30</small><h3>État du véhicule</h3><p>Le véhicule doit être actif, libre sur la période, sans réparation en attente ni vidange échue. La visite doit couvrir la location si sa date est connue.</p></article>
       <article><small>RG10 · RG11</small><h3>Conditions du contrat</h3><p>L’agent peut modifier un contrat planifié. Au départ, le prix, le forfait et les tarifs des pénalités deviennent définitifs.</p></article>
@@ -97,22 +97,41 @@
   </div>
 </section>
 
+<section class="slide night id-demo" data-title="La pièce d’identité du client" data-chapter="Analyse Merise">
+  <div class="split">
+    <div>
+      <div class="eyebrow">Fiche client &nbsp; / &nbsp; RG02</div>
+      <h2>Un même numéro,<br><span>deux pièces distinctes</span></h2>
+      <p>Une CIN porte déjà le numéro <b>00123-A</b>. Un autre client présente un passeport avec ce même numéro.</p>
+      <p>Motora vérifie le type et le numéro ensemble. Le numéro de permis reste unique à lui seul.</p>
+      <button class="primary" data-sql="CLIENT">Voir la table CLIENT <i data-icon="right"></i></button>
+    </div>
+    <div class="id-test">
+      <small>Simulation &nbsp; / &nbsp; Données fictives</small>
+      <h3>Nouveau client</h3>
+      <label>Pièce d’identité<select id="id-kind"><option>CIN / CNIE</option><option selected>Passeport</option><option>Carte d’identité internationale</option></select></label>
+      <div class="id-code"><span>Numéro présenté</span><b>00123-A</b></div>
+      <div id="id-feedback" aria-live="polite"><strong></strong><p></p></div>
+    </div>
+  </div>
+</section>
+
 <section class="slide night" data-title="Dictionnaire des données" data-chapter="Analyse Merise">
-  <div class="eyebrow">9 tables &nbsp; / &nbsp; 87 colonnes</div>
-  <div class="heading"><h2>Dictionnaire des données</h2><button class="primary" data-panel="dict"><i data-icon="search"></i> Explorer les 87 champs</button></div>
-  <p class="sub">Les types physiques restent inchangés. Les règles du permis et du planning précisent les valeurs autorisées.</p>
+  <div class="eyebrow">9 tables &nbsp; / &nbsp; 88 colonnes</div>
+  <div class="heading"><h2>Dictionnaire des données</h2><button class="primary" data-panel="dict"><i data-icon="search"></i> Explorer les 88 champs</button></div>
+  <p class="sub">La table CLIENT conserve séparément le type de pièce et son numéro. Le numéro est du texte pour garder les zéros initiaux.</p>
   <div class="sample-wrap"><table class="sample">
     <thead><tr><th>Table</th><th>Donnée</th><th>Signification</th><th>Type et contrainte</th></tr></thead>
     <tbody>
-      <tr><td>Modèle</td><td>tarif_journalier</td><td>Prix catalogue actuel</td><td>DECIMAL(10,2) &gt; 0</td></tr>
-      <tr><td>Contrat</td><td>tarif_journalier_applique</td><td>Prix convenu par jour</td><td>DECIMAL(10,2) &gt; 0</td></tr>
+      <tr><td>Client</td><td>type_piece</td><td>Type de pièce d’identité</td><td>ENUM · 3 choix</td></tr>
+      <tr><td>Client</td><td>numero_piece</td><td>Numéro inscrit sur la pièce</td><td>VARCHAR(30) · obligatoire</td></tr>
       <tr><td>Client</td><td>nom / prenom</td><td>1 à 20 lettres</td><td>VARCHAR(20)</td></tr>
       <tr><td>Client</td><td>telephone</td><td>Numéro international</td><td>VARCHAR(16), format E.164</td></tr>
       <tr><td>Client</td><td>date_obtention_permis</td><td>Deux ans révolus</td><td>DATE, RG09</td></tr>
       <tr><td>Contrat</td><td>date_debut_prevue</td><td>Jour ≥ aujourd’hui</td><td>DATETIME, RG07</td></tr>
     </tbody>
   </table></div>
-  <p class="aside">La disponibilité dépend des dates demandées. Motora la calcule à chaque recherche.</p>
+  <p class="aside">Les anciennes CIN gardent leur numéro et reçoivent le type CIN_CNIE. Les factures déjà émises restent inchangées.</p>
 </section>
 
 <section class="slide light" data-title="MCT · Les traitements métier" data-chapter="Analyse Merise">
@@ -172,7 +191,7 @@
   <div class="relation key-main"><b>CONTRAT</b><div><small>PK</small>id_contrat</div><div><small>FK</small>id_client</div><div><small>FK</small>id_vehicule</div></div>
   <div class="relation"><b>FACTURE</b><div><small>PK</small>id_facture</div><div><small>FK</small>id_contrat <strong>UNIQUE</strong></div></div>
   </div>
-  <div class="explain"><p><b>PK · Clé primaire</b>Elle identifie chaque ligne de la relation.</p><p><b>FK · Clé étrangère</b>Le contrat référence un client et un véhicule existants.</p><p><b>UNIQUE · Unicité</b>Une deuxième facture ne peut pas référencer le même contrat.</p></div>
+  <div class="explain"><p><b>PK · Clé primaire</b>Elle identifie chaque ligne de la relation.</p><p><b>FK · Clé étrangère</b>Le contrat référence un client et un véhicule existants.</p><p><b>UNIQUE · Unicité</b>Dans CLIENT, le couple (type_piece, numero_piece) est unique.</p></div>
 </section>
 
 <section class="slide light" data-title="MPD · L’intégrité sous MySQL" data-chapter="Analyse Merise">
@@ -182,7 +201,7 @@
     <div>
       <h3>agence_location_v2</h3>
       <p>Les 9 tables InnoDB utilisent 9 clés primaires et 8 clés étrangères.</p>
-      <ul class="rows"><li><b>NOT NULL</b> impose le relevé du compteur.</li><li><b>CHECK</b> limite le carburant à 100 %.</li><li><b>UNIQUE</b> interdit deux départs ou deux retours pour le même contrat.</li></ul>
+      <ul class="rows"><li><b>NOT NULL</b> impose le relevé du compteur.</li><li><b>CHECK</b> limite le carburant à 100 %.</li><li><b>UNIQUE</b> interdit de réutiliser le même numéro pour un même type de pièce.</li></ul>
       <button class="primary" data-sql="motora_contrat_insert">Voir le trigger RG07 <i data-icon="right"></i></button>
     </div>
     <div class="snippet">
@@ -266,7 +285,7 @@
     <article><small>02 &nbsp; / &nbsp; En cours</small><h3>État de départ</h3><p>L’agent relève l’heure, le compteur, le carburant et l’état intérieur et extérieur.</p><strong>30 000 km</strong><p>Départ dès aujourd’hui, dans la période prévue. Le tarif est alors fixé.</p></article>
     <article><small>03 &nbsp; / &nbsp; Clôturé</small><h3>État de retour</h3><p>L’agent relève les mesures et sélectionne les états intérieur et extérieur du retour.</p><strong>30 550 km</strong><p>Un dommage bloque la location jusqu’à la réparation confirmée.</p></article>
   </div>
-  <p class="aside">En cas de retard, Motora enregistre le retour réel et signale les prochaines réservations à revoir.</p>
+  <p class="aside">Au départ et au retour, l’agent choisit les deux états dans les mêmes listes. Un dommage au retour impose une réparation confirmée.</p>
 </section>
 
 <section class="slide light" data-title="Simulateur de facture" data-chapter="Application">
@@ -312,10 +331,10 @@
   <h2>Facturer et encaisser à deux dates</h2>
   <div class="split reports">
     <div>
-      <p>Une facture émise le 28 mai et réglée le 2 juin compte dans la facturation de mai et les encaissements de juin.</p>
+      <p>Une facture du 28 mai réglée le 2 juin compte dans les ventes de mai et les encaissements de juin.</p>
       <div class="views">
         <button data-sql="motora_parc"><b>motora_parc</b>Véhicules, tarifs et échéances<i data-icon="right"></i></button>
-        <button data-sql="motora_factures"><b>motora_factures</b>Montants figés, total et paiement<i data-icon="right"></i></button>
+        <button data-sql="motora_factures"><b>motora_factures</b>Identité à l’émission, total et paiement<i data-icon="right"></i></button>
         <button data-sql="motora_suivi_maintenance"><b>motora_suivi_maintenance</b>Interventions et coût des travaux terminés<i data-icon="right"></i></button>
       </div>
     </div>
@@ -335,8 +354,8 @@
     </div>
     <div class="lines">
       <article><small>Base de départ</small><h3>8 modèles, 16 véhicules et 16 clients</h3><p>Le script insère des exemples fictifs uniquement si les neuf tables sont vides.</p></article>
-      <article><small>Tests unitaires</small><h3>67 tests Python réussis</h3><p>Sur le commit 5d277c2 : permis, dates, disponibilité, dommages et facturation.</p></article>
-      <article><small>Interface</small><h3>Cinq suites JavaScript réussies</h3><p>Planning, formulaires, filtre et tri des véhicules. MySQL réel reste à valider.</p></article>
+      <article><small>Tests unitaires</small><h3>68 tests Python réussis</h3><p>Les tests couvrent les pièces d’identité, le permis, les dates et la facturation.</p></article>
+      <article><small>Interface</small><h3>Cinq suites JavaScript réussies</h3><p>Les essais sur MySQL ont aussi confirmé le refus des doublons et la conservation des factures.</p></article>
     </div>
   </div>
 </section>
