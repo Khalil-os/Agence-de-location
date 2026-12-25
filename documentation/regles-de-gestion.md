@@ -4,7 +4,7 @@ Projet n°2 : agence de location de véhicules (Merise & bases de données).
 ## Parc et clients
 
 - **RG01** — Un modèle peut être décliné en 0 à N véhicules. Chaque véhicule correspond à un seul modèle.
-- **RG02** — Immatriculation, CIN et numéro de permis sont uniques.
+- **RG02** — L’immatriculation et le numéro de permis sont uniques. Chaque client présente une CIN / CNIE, un passeport ou une carte d’identité internationale. Le couple (type de pièce, numéro) est unique. Les zéros initiaux du numéro sont conservés.
 - **RG03** — Le kilométrage courant d'un véhicule est positif ou nul et ne peut diminuer, même lors d'un UPDATE SQL.
 - **RG04** — La mise en circulation ne peut être future.
 - **RG05** — Un véhicule suspendu ou retiré ne peut être engagé. Un véhicule avec contrat ou intervention planifiée/en cours ne peut changer de modèle ni être désactivé.

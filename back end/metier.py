@@ -18,6 +18,12 @@ def require(ok, message="Données invalides. Vérifiez les champs."):
         raise Invalid(message)
 
 
+DOCUMENT_TYPES = {
+    "CIN_CNIE": "CIN / CNIE",
+    "PASSEPORT": "Passeport",
+    "CARTE_INTERNATIONALE": "Carte d’identité internationale",
+}
+
 # Les noms SQL proviennent exclusivement de cette liste interne.
 TABLE = {
     "clients": "client",
@@ -30,7 +36,8 @@ COLUMNS = {
     "clients": {
         "first": "prenom",
         "last": "nom",
-        "cin": "cin",
+        "documentType": "type_piece",
+        "documentNumber": "numero_piece",
         "phone": "telephone",
         "email": "email",
         "address": "adresse",
@@ -120,7 +127,7 @@ CHOICES = {
 LENGTHS = {
     "first": 20,
     "last": 20,
-    "cin": 20,
+    "documentNumber": 30,
     "phone": 16,
     "email": 150,
     "address": 255,
@@ -168,6 +175,11 @@ def parse(keys, data):
                 require(v.year >= 1000)
             except ValueError:
                 raise Invalid("Date invalide.")
+        elif k == "documentType":
+            require(isinstance(v, str) and v in DOCUMENT_TYPES, "Choisissez une pièce d’identité valide.")
+        elif k == "documentNumber":
+            require(isinstance(v, str) and 0 < len(v) <= LENGTHS[k] and v.isprintable(),
+                    "Numéro de pièce obligatoire, 30 caractères maximum.")
         elif k in CHOICES:
             v = next((code for code in CHOICES[k] if ENUM[code] == v), None)
             require(v)
@@ -262,6 +274,7 @@ def snapshot(cur, lock=False):
     state["version"] = sha256(json.dumps(state, sort_keys=True).encode()).hexdigest()
     state["conflicts"] = planning_conflicts(state)
     state["phoneCountries"] = PHONE_COUNTRIES
+    state["documentTypes"] = DOCUMENT_TYPES
     return state
 
 
@@ -453,7 +466,8 @@ def invoice_values(state, x, car, actual_time, actual_km):
     client = find(state, "clients", x["client"])
     model = find(state, "models", car["mid"])
     return {
-        "nom_client_facture": f"{client['first']} {client['last']} · {client['cin']}",
+        "nom_client_facture": (f"{client['first']} {client['last']} · "
+                               f"{DOCUMENT_TYPES[client['documentType']]} {client['documentNumber']}"),
         "vehicule_facture": f"{model['brand']} {model['model']} · {car['plate']}",
         "jours_factures": duration, "jours_retard": delay, "km_supplementaires": extra,
         "montant_location": duration * price, "montant_retard": delay * late, "montant_km": extra * rate,

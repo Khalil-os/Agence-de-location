@@ -16,7 +16,7 @@ def fixture():
     car = dict(id=1, mid=1, admin="Actif", since="2020-01-01", km=10000, oil=20000,
                visit=(now.date()+timedelta(days=90)).isoformat(), plate="TEST-1")
     client = dict(id=1, obtained=(now.date()-timedelta(days=1800)).isoformat(), expires=(now.date()+timedelta(days=120)).isoformat(),
-                  first="Ray", last="Test", cin="TEST", phone="+212600000000")
+                  first="Ray", last="Test", documentType="CIN_CNIE", documentNumber="TEST", phone="+212600000000")
     model = dict(id=1, brand="Renault", model="Clio")
     state = dict(cars=[car], clients=[client], models=[model], contracts=[], maintenance=[])
     return now, car, client, state
@@ -240,7 +240,7 @@ class Rules(unittest.TestCase):
         b=m.invoice_values(self.state,x,self.car,self.now,10550)
         self.assertEqual((b["jours_factures"],b["jours_retard"],b["km_supplementaires"]),(2,1,50))
         self.assertEqual(b["montant_location"]+b["montant_retard"]+b["montant_km"],Decimal("600"))
-        self.assertEqual(b["nom_client_facture"],"Ray Test · TEST")
+        self.assertEqual(b["nom_client_facture"],"Ray Test · CIN / CNIE TEST")
 
     def test_invoice_early_return_no_negative_penalty(self):
         x=contract(self.now,"En cours",-12,12)

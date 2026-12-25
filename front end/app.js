@@ -281,7 +281,7 @@ function row(k, x) {
     case 'cars':
       return [nameplate(x), [model(x).category, num(x.km) + ' km', money(model(x).price) + '/j'], state(x)]
     case 'clients':
-      return [esc(person(x)), [x.cin, x.phone, x.email], x.needsCorrection ? 'À régulariser' : '']
+      return [esc(person(x)), [identity(x), x.phone, x.email], x.needsCorrection ? 'À régulariser' : '']
     case 'models':
       return [esc(x.brand + ' ' + x.model), [x.category, x.fuel, x.gear, money(x.price) + '/j'], '']
     case 'contracts':

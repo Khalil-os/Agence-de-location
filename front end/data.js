@@ -28,6 +28,7 @@ const get = (list, id) => db[list].find(x => x.id === +id)
 const model = c => get('models', c.mid)
 const vehicle = c => model(c).brand + ' ' + model(c).model
 const person = p => p.first + ' ' + p.last
+const identity = p => db.documentTypes[p.documentType] + ' · ' + p.documentNumber
 const expiredPlan = (x, current = now()) => x.status.startsWith('Planifi') && x.finish <= current
 const active = x => x.status === 'En cours' || (x.status.startsWith('Planifi') && !expiredPlan(x))
 const runningFor = id => [...db.contracts, ...db.maintenance].some(

@@ -19,7 +19,7 @@ UPDATE client c JOIN (
     UNION ALL SELECT 14 AS id_demo, 'Amine' AS prenom_demo, 'Amrani' AS nom_demo, 'TEST4223' AS cin_demo, '0600000013' AS tel_demo, 'amine@example.org' AS email_demo, 'DEMO-9093' AS permis_demo
     UNION ALL SELECT 15 AS id_demo, 'Kenza' AS prenom_demo, 'Naciri' AS nom_demo, 'TEST4224' AS cin_demo, '0600000014' AS tel_demo, 'kenza@example.org' AS email_demo, 'DEMO-9094' AS permis_demo
     UNION ALL SELECT 16 AS id_demo, 'Adil' AS prenom_demo, 'Benali' AS nom_demo, 'TEST4225' AS cin_demo, '0600000015' AS tel_demo, 'adil@example.org' AS email_demo, 'DEMO-9095' AS permis_demo
-) d ON c.id_client=d.id_demo AND c.cin=d.cin_demo AND c.numero_permis=d.permis_demo
+) d ON c.id_client=d.id_demo AND c.type_piece='CIN_CNIE' AND c.numero_piece=d.cin_demo AND c.numero_permis=d.permis_demo
     AND c.email=d.email_demo AND c.prenom=d.prenom_demo
     AND c.nom IN (d.nom_demo,REPLACE(d.nom_demo,' ',''))
     AND c.telephone IN (d.tel_demo, CONCAT('+212',SUBSTRING(d.tel_demo,2)))

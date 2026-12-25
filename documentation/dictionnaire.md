@@ -23,7 +23,8 @@ Types physiques MySQL, signification métier et contraintes de colonnes. Les ré
 | `id_client` | Identifiant du client (ou référence au client) | `INT` | PRIMARY KEY AUTO_INCREMENT |
 | `nom` | Nom de famille (1 à 20 lettres) | `VARCHAR(20)` | NOT NULL |
 | `prenom` | Prénom (1 à 20 lettres) | `VARCHAR(20)` | NOT NULL |
-| `cin` | Identifiant national (sensible) | `VARCHAR(20)` | NOT NULL UNIQUE |
+| `type_piece` | Type de pièce d’identité | `ENUM('CIN_CNIE', 'PASSEPORT', 'CARTE_INTERNATIONALE')` | NOT NULL DEFAULT 'CIN_CNIE' |
+| `numero_piece` | Numéro de pièce (sensible) | `VARCHAR(30)` | NOT NULL |
 | `telephone` | Numéro international E.164 (+ et 15 chiffres au maximum) | `VARCHAR(16)` | NOT NULL |
 | `email` | Adresse électronique | `VARCHAR(150)` | Facultatif |
 | `adresse` | Adresse du client | `VARCHAR(255)` | Facultatif |
@@ -31,6 +32,7 @@ Types physiques MySQL, signification métier et contraintes de colonnes. Les ré
 | `date_obtention_permis` | Date de délivrance initiale (non future) | `DATE` | NOT NULL |
 | `date_expiration_permis` | Dernier jour de validité | `DATE` | NOT NULL |
 
+- UNIQUE (type_piece, numero_piece). Le numéro est obligatoire et conserve ses zéros initiaux.
 - Nom/prénom : 1 à 20 lettres Unicode, sans chiffres, espaces ni ponctuation. Téléphone international E.164 ; indicatif et plan national contrôlés par le serveur.
 - Obtention <= date du jour ; expiration > obtention. Migration v2 : obtention peut rester NULL sur une fiche historique non régularisée, sans autoriser nouvelle location.
 
@@ -122,7 +124,6 @@ Types physiques MySQL, signification métier et contraintes de colonnes. Les ré
 
 - FK `id_contrat` → `contrat.id_contrat`, ON DELETE RESTRICT / ON UPDATE RESTRICT.
 - UNIQUE (id_contrat, type_etat).
-- Valeurs applicatives obligatoires pour tout nouveau constat DEPART ou RETOUR : extérieur — Bon état, Rayure, Bosse, Vitre cassée, Accident, Autre dommage ; intérieur — Bon état, Tache, Siège déchiré, Équipement cassé, Autre dommage. Le serveur rejette les valeurs absentes ou hors liste. Le champ observations reste facultatif. Les historiques en texte libre sont conservés ; le type SQL reste TEXT. Un état différent de « Bon état » au retour déclenche RG30, indépendamment de l’état initial ; le départ ne déclenche pas automatiquement de réparation.
 
 ## PENALITE
 
@@ -147,7 +148,7 @@ Types physiques MySQL, signification métier et contraintes de colonnes. Les ré
 | `date_emission` | Instant d’émission | `DATETIME` | NOT NULL DEFAULT CURRENT_TIMESTAMP |
 | `statut_paiement` | Non payée ou payée | `ENUM('NON_PAYEE', 'PAYEE')` | NOT NULL DEFAULT 'NON_PAYEE' |
 | `date_paiement` | Instant de règlement intégral | `DATETIME` | Facultatif |
-| `nom_client_facture` | Identité et CIN figées sur la facture (sensible) | `VARCHAR(160)` | NOT NULL |
+| `nom_client_facture` | Identité et pièce figées sur la facture (sensible) | `VARCHAR(160)` | NOT NULL |
 | `vehicule_facture` | Modèle et plaque figés | `VARCHAR(180)` | NOT NULL |
 | `jours_factures` | Nombre de jours facturés à l’émission | `INT` | NOT NULL CHECK (jours_factures > 0) |
 | `jours_retard` | Nombre de jours de retard figés | `INT` | NOT NULL CHECK (jours_retard >= 0) |

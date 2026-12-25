@@ -1,6 +1,12 @@
 # Motora v2.3 — Agence de location de véhicules
 
-**Projet n°2 — Systèmes d'information (Merise) et bases de données.** Version révisée de l'application originale. Interface, identité visuelle, Flask/Waitress, JavaScript et MySQL conservés. 9 entités métier, 87 colonnes physiques dont une générée, 3 vues et 8 déclencheurs.
+**Projet n°2 — Systèmes d'information (Merise) et bases de données.** Version révisée de l'application originale. Interface, identité visuelle, Flask/Waitress, JavaScript et MySQL conservés. 9 entités métier, 88 colonnes physiques dont une générée, 3 vues et 8 déclencheurs.
+
+### Pièce d’identité du client
+
+Dans **Clients → Nouveau client**, choisissez **CIN / CNIE**, **Passeport** ou **Carte d’identité internationale**, puis saisissez le numéro (1 à 30 caractères). Les zéros initiaux sont conservés. Deux documents de types différents peuvent avoir le même numéro. Le couple `(type_piece, numero_piece)` est unique.
+
+Pour une base existante, fermez Motora et lancez **Mise-a-jour-Motora.cmd** avec le compte MySQL d’installation. L’installateur applique `database/05_pieces_identite.sql` uniquement si nécessaire. Les anciennes CIN deviennent des pièces **CIN / CNIE** avec le même numéro. Les factures déjà émises gardent leur libellé d’origine.
 
 ## Mise à jour depuis une installation existante
 

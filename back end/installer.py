@@ -26,6 +26,16 @@ def execute_file(cur, path):
         cur.execute(statement)
 
 
+def migrate_identity(cur):
+    cur.execute("SHOW COLUMNS FROM client")
+    fields = {row[0] for row in cur.fetchall()}
+    if {"type_piece", "numero_piece"} <= fields and "cin" not in fields:
+        return
+    if "cin" not in fields or fields.intersection({"type_piece", "numero_piece"}):
+        raise RuntimeError("Schéma des pièces d’identité inattendu. Vérifiez la table client.")
+    execute_file(cur, BASE / "05_pieces_identite.sql")
+
+
 def install(demo=False):
     with connect(schema=None) as cn, cn.cursor() as cur:
         execute_file(cur, BASE / "Creation du database.sql")
@@ -47,6 +57,7 @@ def install(demo=False):
         if not cur.fetchall():
             cur.execute("ALTER TABLE vehicule ADD COLUMN reparation_requise TINYINT NOT NULL "
                         "DEFAULT 0 CHECK (reparation_requise IN (0,1)) AFTER date_prochaine_visite")
+        migrate_identity(cur)
         # Exécuter uniquement en mode installation, serveur arrêté.
         execute_file(cur, BASE / "03_vues_alertes.sql")
         cur.execute("SHOW TRIGGERS")
@@ -79,7 +90,7 @@ def verify(cn):
     with cn.cursor() as cur:
         cur.execute("SELECT reparation_requise FROM vehicule LIMIT 0")
         cur.fetchall()
-        cur.execute("SELECT date_obtention_permis FROM client LIMIT 0")
+        cur.execute("SELECT date_obtention_permis, type_piece, numero_piece FROM client LIMIT 0")
         cur.fetchall()
         cur.execute("SELECT id_facture,date_paiement,montant_location FROM facture LIMIT 0")
         cur.fetchall()

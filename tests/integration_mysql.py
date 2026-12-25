@@ -48,7 +48,7 @@ def main():
 
             # Écritures SQL directes : chaque règle est contrôlée par les triggers.
             for sql in (
-                "INSERT INTO client (nom,prenom,cin,telephone,numero_permis,date_obtention_permis,date_expiration_permis) "
+                "INSERT INTO client (nom,prenom,numero_piece,telephone,numero_permis,date_obtention_permis,date_expiration_permis) "
                 "VALUES ('Test','Ali','XX123','+212612345678','XX123',CURDATE()-INTERVAL 1 YEAR,CURDATE()+INTERVAL 9 YEAR)",
                 "UPDATE client SET date_obtention_permis=CURDATE()-INTERVAL 1 YEAR WHERE id_client=16",
                 "UPDATE client SET nom='Nom2' WHERE id_client=16",
@@ -103,6 +103,17 @@ def main():
             cn.commit()
             print("PASS : trigger compteur et cycle d'alerte.")
 
+            # Un même numéro sur deux types distincts est permis.
+            cur.execute("UPDATE client SET type_piece='PASSEPORT',numero_piece='0001-X' WHERE id_client=1")
+            cur.execute("UPDATE client SET numero_piece='0001-X' WHERE id_client=2")
+            try:
+                cur.execute("UPDATE client SET type_piece='PASSEPORT' WHERE id_client=2")
+            except mysql.connector.IntegrityError as exc:
+                check(exc.errno==1062,"Contrainte UNIQUE sur le couple type et numéro attendue")
+            else:
+                raise AssertionError("Pièce d’identité en double acceptée")
+            cn.commit()
+
             # Verrou interconnexion et réservation concurrente.
             lock=schema+"_write"
             cur.execute("SELECT GET_LOCK(%s,0) AS ok",(lock,));check(cur.fetchone()["ok"]==1,"Verrou initial")
@@ -132,8 +143,12 @@ def main():
             change(cur,snapshot(cur,lock=True),dict(kind="contracts",action="finish",id=cid,data=returned));cn.commit()
             post=next(x for x in snapshot(cur)["contracts"] if x["id"]==cid)
             check(post["status"]=="Clôturé" and post["bill"]["total"]==500,"Facture ou clôture incorrecte")
+            check(post["billedClient"].endswith("Passeport 0001-X"),"Passeport absent de la facture")
+            cur.execute("UPDATE client SET type_piece='CARTE_INTERNATIONALE',numero_piece='0002-Z' WHERE id_client=1")
+            cn.commit()
             change(cur,snapshot(cur,lock=True),dict(kind="contracts",action="paid",id=cid));cn.commit()
             post=next(x for x in snapshot(cur)["contracts"] if x["id"]==cid)
+            check(post["billedClient"].endswith("Passeport 0001-X"),"Identité de la facture modifiée après émission")
             check(post["paid"] and post["paidAt"],"Date de règlement absente")
             print("PASS : clôture, rollback, facture et paiement.")
         finally:

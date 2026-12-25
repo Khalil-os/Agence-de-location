@@ -245,7 +245,7 @@ def validation(error):
 @app.errorhandler(mysql.connector.Error)
 def database_error(error):
     messages = {
-        1062: "Doublon. Vérifiez la plaque, la CIN ou le numéro de permis.",
+        1062: "Doublon. Vérifiez la plaque, la pièce d’identité ou le numéro de permis.",
         1451: "Cette fiche est utilisée dans un autre dossier.",
         1452: "La référence indiquée est introuvable.",
         1406: "Un champ dépasse la longueur autorisée.",

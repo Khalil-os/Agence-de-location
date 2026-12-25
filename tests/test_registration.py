@@ -6,6 +6,18 @@ from client_rules import permit_dates
 
 
 class Registration(unittest.TestCase):
+    def test_identity_documents(self):
+        for code in ("CIN_CNIE", "PASSEPORT", "CARTE_INTERNATIONALE"):
+            data = dict(documentType=code, documentNumber="  001-A  ")
+            self.assertEqual(m.parse(data.keys(), data),
+                             dict(documentType=code, documentNumber="001-A"))
+        for code, number in [("", "A"), ("UNKNOWN", "A"), (None, "A"),
+                             ("PASSEPORT", "  "), ("CIN_CNIE", "X"*31),
+                             ("CARTE_INTERNATIONALE", None)]:
+            data = dict(documentType=code, documentNumber=number)
+            with self.assertRaises(m.Invalid):
+                m.parse(data.keys(), data)
+
     def save(self, issued, editing=False):
         _, _, client, state = fixture()
         data = dict(client, obtained=issued, expires='2035-01-01', license='TEST-123',

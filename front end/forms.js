@@ -17,7 +17,8 @@ const labels = {
   admin: 'État administratif',
   first: 'Prénom',
   last: 'Nom',
-  cin: 'CIN',
+  documentType: 'Pièce d’identité',
+  documentNumber: 'Numéro de la pièce',
   license: 'N° de permis',
   obtained: 'Date d’obtention du permis',
   restored: 'Véhicule remis en bon état ?',
@@ -47,7 +48,7 @@ const labels = {
 const fields = {
   models: 'brand model category fuel gear seats price',
   cars: 'mid plate color km since admin oil visit',
-  clients: 'first last cin phone license obtained expires email address',
+  clients: 'documentType documentNumber first last phone email license obtained expires address',
   contracts: 'start finish car client price limit extra late',
   maintenance: 'start finish car type description',
   departure: 'time km level outside inside notes',
@@ -63,7 +64,7 @@ const enums = {
 const numeric = 'mid seats price km oil car client limit extra late cost level'.split(' ')
 const optional = ['email', 'address', 'description', 'notes', 'visit']
 const choices = k => k === 'mid' ? db.models.map(m => [m.id, m.brand + ' ' + m.model]) : k === 'client' ? db
-  .clients.map(p => [p.id, person(p) + ' · ' + p.cin + (p.needsCorrection ? ' · À régulariser' : '')]) : k === 'car' ? db.cars.map(c => [c.id, vehicle(c) +
+  .clients.map(p => [p.id, person(p) + ' · ' + identity(p) + (p.needsCorrection ? ' · À régulariser' : '')]) : k === 'car' ? db.cars.map(c => [c.id, vehicle(c) +
     ' · ' + c.plate
   ]) : enums[k]?.map(v => [v, v])
 
@@ -88,6 +89,17 @@ const inspectionOptions = {
 }
 
 function field(k, v, step) {
+  if (k === 'documentType') {
+    return '<label>' + labels[k] + '<select required name="documentType">' +
+      '<option value="">Choisir une pièce…</option>' +
+      Object.entries(db.documentTypes).map(([code, name]) => '<option value="' + esc(code) + '"' +
+        (code === v ? ' selected' : '') + '>' + esc(name) + '</option>').join('') + '</select></label>'
+  }
+  if (k === 'documentNumber') {
+    return '<label><span id="document-label">' + labels[k] + '</span>' +
+      '<input name="documentNumber" required maxlength="30" autocomplete="off" spellcheck="false" ' +
+      'value="' + esc(v) + '"></label>'
+  }
   const options = k === 'restored' ? ['Oui', 'Non'] :
     ['departure', 'arrival'].includes(step) && inspectionOptions[k]
   if (options) return '<label>' + labels[k] + '<select required name="' + k +
@@ -193,10 +205,13 @@ function edit(k, id, preset = {}) {
   }
   if (!old && k === 'contracts' && preset.car != null) data.price = model(get('cars', preset.car)).price
   const f = form(old ? 'Modifier la fiche' : titles[k], fields[k], data, 'Enregistrer', v => {
-    for (let prop of ['cin', 'license', 'plate'])
+    for (let prop of ['license', 'plate'])
       if (v[prop] && db[k].some(x => x !== old && x[prop].toUpperCase() === v[prop].toUpperCase()))
         return labels[prop] + ' déjà utilisé.'
     if (k === 'clients') {
+      if (db.clients.some(x => x !== old && x.documentType === v.documentType &&
+          x.documentNumber.trim().toUpperCase() === v.documentNumber.toUpperCase()))
+        return 'Cette pièce d’identité est déjà associée à un autre client.'
       if (!validClientName(v.first) || !validClientName(v.last)) return 'Nom et prénom : 1 à 20 lettres uniquement.'
       const reason = permitDatesError(v)
       if (reason) return reason
@@ -222,8 +237,18 @@ function edit(k, id, preset = {}) {
     return commit('edit', k, old?.id, v, k)
   })
   if (k === 'clients') {
-    const {phoneRegion,nationalPhone,obtained,expires} = f.elements
+    const {phoneRegion,nationalPhone,obtained,expires,documentType,documentNumber} = f.elements
+    const numberLabels = {
+      CIN_CNIE: 'Numéro de CIN / CNIE',
+      PASSEPORT: 'Numéro de passeport',
+      CARTE_INTERNATIONALE: 'Numéro de carte d’identité'
+    }
     function updateClient() {
+      documentNumber.disabled = !documentType.value
+      documentNumber.placeholder = documentType.value ? 'Numéro tel qu’il figure sur la pièce' : 'Choisissez d’abord le type'
+      $('#document-label').textContent = numberLabels[documentType.value] || labels.documentNumber
+      documentNumber.setCustomValidity(documentNumber.value && !documentNumber.value.trim()
+        ? 'Renseignez le numéro de la pièce.' : '')
       expires.min = obtained.value ? shiftAvailabilityMinute(obtained.value + 'T00:00', 1440).slice(0,10) : ''
       const prefix = db.phoneCountries[phoneRegion.value]
       nationalPhone.maxLength = 15 - String(prefix).length
@@ -297,6 +322,7 @@ function edit(k, id, preset = {}) {
 function details(keys, x) {
   return '<dl>' + keys.split(' ').map(k => {
     let v = x[k]
+    if (k === 'documentType') v = db.documentTypes[v]
     if (k === 'mid') v = vehicle(x)
     if (k === 'car') v = vehicle(carOf(x)) + ' · ' + carOf(x).plate
     if (k === 'client') v = person(get('clients', x.client))

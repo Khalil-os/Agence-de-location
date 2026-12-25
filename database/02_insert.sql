@@ -28,9 +28,9 @@ SELECT * FROM (
 ) AS exemples WHERE @vide;
 
 -- CLIENT (16)
-INSERT INTO client (id_client, prenom, nom, cin, telephone, email, adresse, numero_permis, date_obtention_permis, date_expiration_permis)
+INSERT INTO client (id_client, prenom, nom, numero_piece, telephone, email, adresse, numero_permis, date_obtention_permis, date_expiration_permis)
 SELECT * FROM (
-    SELECT 1 AS id_client, 'Yassine' AS prenom, 'ElAmrani' AS nom, 'TEST4210' AS cin, '+212600000000' AS telephone, 'yassine@example.org' AS email, 'Casablanca' AS adresse, 'DEMO-9080' AS numero_permis, @jour - INTERVAL 5 YEAR AS date_obtention_permis, @jour + INTERVAL 500 DAY AS date_expiration_permis
+    SELECT 1 AS id_client, 'Yassine' AS prenom, 'ElAmrani' AS nom, 'TEST4210' AS numero_piece, '+212600000000' AS telephone, 'yassine@example.org' AS email, 'Casablanca' AS adresse, 'DEMO-9080' AS numero_permis, @jour - INTERVAL 5 YEAR AS date_obtention_permis, @jour + INTERVAL 500 DAY AS date_expiration_permis
     UNION ALL SELECT 2, 'Salma', 'Bennani', 'TEST4211', '+212600000001', 'salma@example.org', 'Rabat', 'DEMO-9081', @jour - INTERVAL 5 YEAR, @jour + INTERVAL 570 DAY
     UNION ALL SELECT 3, 'Mehdi', 'Alaoui', 'TEST4212', '+212600000002', 'mehdi@example.org', 'Marrakech', 'DEMO-9082', @jour - INTERVAL 5 YEAR, @jour + INTERVAL 640 DAY
     UNION ALL SELECT 4, 'Inès', 'Tazi', 'TEST4213', '+212600000003', 'ines@example.org', 'Fès', 'DEMO-9083', @jour - INTERVAL 5 YEAR, @jour + INTERVAL 710 DAY
@@ -171,7 +171,7 @@ INSERT INTO facture (numero_facture,date_emission,statut_paiement,date_paiement,
 SELECT CONCAT('FAC-DEMO-',c.id_contrat),r.date_heure,
   CASE WHEN c.id_contrat IN (1,17) THEN 'NON_PAYEE' ELSE 'PAYEE' END,
   CASE WHEN c.id_contrat IN (1,17) THEN NULL ELSE r.date_heure END,c.id_contrat,
-  CONCAT(cl.prenom,' ',cl.nom,' · ',cl.cin), CONCAT(m.marque,' ',m.nom_modele,' · ',v.immatriculation),
+  CONCAT(cl.prenom,' ',cl.nom,' · CIN / CNIE ',cl.numero_piece), CONCAT(m.marque,' ',m.nom_modele,' · ',v.immatriculation),
   CEIL(TIMESTAMPDIFF(SECOND,c.date_debut_prevue,c.date_fin_prevue)/86400),
   COALESCE(pr.quantite,0),COALESCE(pk.quantite,0),
   CEIL(TIMESTAMPDIFF(SECOND,c.date_debut_prevue,c.date_fin_prevue)/86400)*c.tarif_journalier_applique,

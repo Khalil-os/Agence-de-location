@@ -19,14 +19,17 @@ CREATE TABLE IF NOT EXISTS client (
     id_client INT PRIMARY KEY AUTO_INCREMENT,
     nom VARCHAR(20) NOT NULL,
     prenom VARCHAR(20) NOT NULL,
-    cin VARCHAR(20) NOT NULL UNIQUE,
+    type_piece ENUM('CIN_CNIE', 'PASSEPORT', 'CARTE_INTERNATIONALE') NOT NULL DEFAULT 'CIN_CNIE',
+    numero_piece VARCHAR(30) NOT NULL,
     telephone VARCHAR(16) NOT NULL,
     email VARCHAR(150),
     adresse VARCHAR(255),
     numero_permis VARCHAR(30) NOT NULL UNIQUE,
     date_obtention_permis DATE NOT NULL,
     date_expiration_permis DATE NOT NULL,
-    CHECK (date_expiration_permis > date_obtention_permis)
+    CHECK (date_expiration_permis > date_obtention_permis),
+    CONSTRAINT uq_client_piece UNIQUE (type_piece, numero_piece),
+    CONSTRAINT chk_client_piece CHECK (type_piece <> '' AND CHAR_LENGTH(TRIM(numero_piece)) > 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE TABLE IF NOT EXISTS vehicule (
