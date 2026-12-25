@@ -21,7 +21,7 @@ Les notes s’affichent sur le même écran que les diapositives. Pour une prés
 
 - **4**. Vérifiez les créneaux autorisés à partir d’aujourd’hui et les périodes contiguës.
 - **5 à 7**. Recherchez RG02, RG07 et RG09. Sur la diapositive 6, passez de Passeport à CIN / CNIE pour provoquer un doublon. Ouvrez la table CLIENT, puis recherchez les deux colonnes dans le dictionnaire.
-- **8 à 11**. Ouvrez le MCT, le MCD, le MLD et le MPD. Le changement de pièce conserve les liens du client avec ses contrats.
+- **8 à 11**. Ouvrez le MCD, le MCT, le MLD et le MPD. Le changement de pièce conserve les liens du client avec ses contrats.
 - **12**. Comparez les seuils de vidange et de visite technique.
 - **15 à 17**. Suivez le départ et le retour, calculez les pénalités puis simulez l’échec de la transaction.
 - **18 et 19**. Consultez les vues et distinguez le jeu de démonstration des données locales.
