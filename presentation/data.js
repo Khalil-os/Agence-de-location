@@ -625,7 +625,7 @@ const reference = {
   ],
   [
    "RG07",
-   "Début prévu < fin prévue. Une nouvelle opération ne peut avoir une fin déjà passée. Pour toute création ou modification de location planifiée, le jour de début prévu doit être supérieur ou égal au jour courant (aujourd'hui est autorisé), indépendamment de l'heure de début. Les historiques et transitions métier autorisées restent accessibles. L'intervalle réservé est semi-ouvert [début, fin[ : deux périodes contiguës sont compatibles."
+   "La recherche de disponibilité et la planification des locations et des interventions acceptent un début à partir du jour courant. La fin doit suivre strictement le début. Pour créer ou modifier une opération planifiée, la fin doit aussi être future. Deux périodes contiguës sont compatibles. Les opérations existantes restent consultables et peuvent être clôturées."
   ],
   [
    "RG08",

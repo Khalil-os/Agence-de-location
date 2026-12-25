@@ -63,6 +63,7 @@ let page = 'home',
   offset = -2,
   query = '',
   filter = '',
+  carSort = '',
   from = '',
   until = '',
   timer
@@ -82,7 +83,7 @@ function show(title, body) {
 
 function go(k) {
   page = k;
-  query = filter = from = until = '';
+  query = filter = carSort = from = until = '';
   offset = -2;
   modal.close();
   document.body.classList.remove('open');
@@ -245,6 +246,18 @@ function settings() {
       icon('exit') + 'Se déconnecter', 'danger') + '</article>'
 }
 
+function sortToolbar() {
+  const orders = [
+    ['', 'Ordre initial'], ['brand', 'Marque (A → Z)'], ['brandDesc', 'Marque (Z → A)'],
+    ['price', 'Prix / jour croissant'], ['priceDesc', 'Prix / jour décroissant'],
+    ['popular', 'Les plus loués']
+  ]
+  return '<div class="fleet-order"><span id="fleet-count" aria-live="polite"></span>' +
+    '<label>Trier par <select id="car-sort">' + orders.map(([key, label]) =>
+      '<option value="' + key + '"' + (carSort === key ? ' selected' : '') + '>' + label + '</option>'
+    ).join('') + '</select></label></div>'
+}
+
 function toolbar() {
   if (page === 'alerts') return ''
   let options = {
@@ -259,7 +272,7 @@ function toolbar() {
         o => '<option ' + (o === filter ? 'selected' : '') + '>' + o + '</option>').join('') + '</select>' :
       '') + (page === 'cars' ? '<label>Disponible du<input id="from" type="datetime-local" step="60" value="' + esc(from) +
       '"></label><label>au<input type="datetime-local" id="until" step="60" value="' + esc(until) + '"></label>' + btn(
-        'go cars', 'Effacer') : '') + '</div>'
+        'go cars', 'Effacer') : '') + '</div>' + (page === 'cars' ? sortToolbar() : '')
 }
 const payment = x => x.paid ? 'Payée' : 'Non payée'
 
@@ -308,32 +321,24 @@ function rows(k, q = '', status = '') {
   }).join('')
 }
 
-// Les dates datetime-local sont des heures civiles, sans fuseau horaire.
-// Le décalage d'une minute en UTC fictif évite les effets du changement d'heure.
-function shiftAvailabilityMinute(value, delta) {
-  if (!value) return ''
-  const time = Date.parse(value + 'Z')
-  if (!Number.isFinite(time)) return ''
-  const shifted = new Date(time + delta * 60000).toISOString().slice(0, 16)
-  return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(shifted) ? shifted : ''
-}
-
 function syncAvailabilityFields() {
   const start = $('#from'), finish = $('#until')
   from = start.value
   until = finish.value
   // Conserver les saisies pour que l'agent puisse corriger l'une des deux dates.
   // Les bornes natives excluent aussi l'égalité (précision à la minute).
-  start.max = shiftAvailabilityMinute(until, -1)
-  finish.min = shiftAvailabilityMinute(from, 1)
+  const current = now()
+  boundPeriod(start, finish, current)
   start.required = Boolean(until)
   finish.required = Boolean(from)
   const reversed = Boolean(from && until && from >= until)
   const orderError = 'La date et l’heure « Disponible du » doivent être strictement antérieures à « au ».'
-  start.setCustomValidity(reversed ? orderError : '')
+  const past = isPastRentalDay(from, current)
+  const pastError = 'Le début de la recherche ne peut pas être antérieur à aujourd’hui.'
+  start.setCustomValidity(past ? pastError : reversed ? orderError : '')
   finish.setCustomValidity(reversed ? orderError : '')
   const invalidStart = !start.validity.valid, invalidFinish = !finish.validity.valid
-  let message = reversed ? orderError : ''
+  let message = past ? pastError : reversed ? orderError : ''
   if (!message && (start.validity.badInput || finish.validity.badInput))
     message = 'Renseignez des dates et heures complètes et valides.'
   if (!message && Boolean(from) !== Boolean(until))
@@ -356,6 +361,7 @@ let availabilityRequest = 0
 async function list() {
   const request = ++availabilityRequest
   const invalid = page === 'cars' ? syncAvailabilityFields() : ''
+  if (page === 'cars' && $('#fleet-count')) $('#fleet-count').textContent = ''
   if (page === 'cars' && !invalid) {
     if (!(from && until)) {
       $('#results').innerHTML = inventory()
@@ -401,6 +407,9 @@ document.addEventListener('input', e => {
       break
     case 'filter':
       filter = v;
+      break
+    case 'car-sort':
+      carSort = v;
       break
     case 'from':
       from = v;

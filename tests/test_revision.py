@@ -53,12 +53,12 @@ class Revision(unittest.TestCase):
         self.assertIn("date_prochaine_visite", self.cur.calls[0][0])
 
     def test_pre_circulation_blocked_for_both_operations(self):
-        self.car["since"] = self.now.date().isoformat()
+        self.car["since"] = (self.now.date() + timedelta(days=1)).isoformat()
         for rental in (False, True):
-            self.assertEqual(m.availability(self.state, self.now - timedelta(days=1),
-                             self.now + timedelta(days=1), rental, self.now), [])
             self.assertEqual(m.availability(self.state, self.now,
-                             self.now + timedelta(days=1), rental, self.now), [1])
+                             self.now + timedelta(days=2), rental, self.now), [])
+            self.assertEqual(m.availability(self.state, self.now + timedelta(days=1),
+                             self.now + timedelta(days=2), rental, self.now), [1])
 
     def test_cannot_move_circulation_after_history(self):
         self.state["contracts"] = [contract(self.now, "Clôturé", -72, -24)]
@@ -80,7 +80,7 @@ class Revision(unittest.TestCase):
         self.assertEqual(len(alerts), 2)
         self.assertTrue(all("expirée" in a["reason"] for a in alerts))
         self.edit_car(admin="Suspendu")
-        self.assertEqual(m.availability(self.state, self.now - timedelta(hours=2),
+        self.assertEqual(m.availability(self.state, self.now,
                          self.now + timedelta(hours=1), now=self.now), [1])
         m.change(self.cur, self.state, dict(action="cancel", kind="contracts", id=1))
         self.assertIn("ANNULE", self.cur.calls[-1][1])

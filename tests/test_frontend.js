@@ -49,7 +49,10 @@ assert.equal(isPastRentalDay(target,clock),false);
 assert.equal(planningPreset(1,'2026-12-23',clock),null);
 assert.match(periodError('2026-12-23T09:00',target+'T18:00',clock),/antérieur à aujourd/);
 assert.equal(periodError('2026-12-24T09:00','2026-12-24T23:00',clock),'');
-assert.equal(periodError('2026-12-23T09:00',target+'T18:00',clock,false),'');
+assert.match(periodError(target+'T18:00',target+'T18:00',clock),/strictement après/);
+const limits={start:{value:target+'T23:59'},finish:{value:''}};
+boundPeriod(limits.start,limits.finish,clock,true);
+assert.equal(limits.finish.min,'2026-12-26T00:00');
 
 assert.equal(days(target+'T09:00',target+'T18:00'),1);
 assert.equal(days('2026-12-25T09:00','2026-12-26T09:00'),1);

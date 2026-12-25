@@ -100,7 +100,7 @@ function field(k, v, step) {
   ].includes(k) ? 'datetime-local' : k === 'email' ? 'email' : 'text'
   const attrs = 'name="' + k + '" ' + (optional.includes(k) ? '' : 'required')
   const validation = ['first','last'].includes(k) ? 'maxlength="20" pattern="\\p{L}{1,20}" title="1 à 20 lettres uniquement" ' :
-    k === 'obtained' ? 'max="' + day() + '" ' : ''
+    ['obtained','since'].includes(k) ? 'max="' + day() + '" ' : ''
   return '<label>' + labels[k] + (opts ? '<select ' + attrs + '>' + opts.map(([id, t]) =>
       '<option value="' + id + '" ' + (id === v ? 'selected' : '') + '>' + esc(t) + '</option>').join(
     '') + '</select>' :
@@ -211,7 +211,7 @@ function edit(k, id, preset = {}) {
           active(x) && x.car === old.id)) return 'Ce véhicule a des opérations en cours ou planifiées.'
     }
     if (v.start) {
-      const reason = periodError(v.start, v.finish, now(), k === 'contracts') ||
+      const reason = periodError(v.start, v.finish) ||
         vehicleIssue(v.car, v.start, v.finish, old, k === 'contracts')
       if (reason) return reason
       if (k === 'contracts') {
@@ -224,6 +224,7 @@ function edit(k, id, preset = {}) {
   if (k === 'clients') {
     const {phoneRegion,nationalPhone,obtained,expires} = f.elements
     function updateClient() {
+      expires.min = obtained.value ? shiftAvailabilityMinute(obtained.value + 'T00:00', 1440).slice(0,10) : ''
       const prefix = db.phoneCountries[phoneRegion.value]
       nationalPhone.maxLength = 15 - String(prefix).length
       nationalPhone.setCustomValidity(nationalPhone.value.length > nationalPhone.maxLength ? '15 chiffres maximum avec indicatif.' : '')
@@ -240,6 +241,7 @@ function edit(k, id, preset = {}) {
     f.oninput = updateClient
     updateClient()
   }
+  if (k === 'cars' && !old) f.elements.visit.min = day()
   if (k === 'cars' && old) {
     const locked = runningFor(old.id)
     f.elements.km.readOnly = locked
@@ -264,11 +266,8 @@ function edit(k, id, preset = {}) {
   function update(e) {
     const current = now()
     const rental = k === 'contracts'
-    if (rental) {
-      start.min = current.slice(0,10) + 'T00:00'
-      finish.min = start.value > start.min ? start.value : start.min
-    }
-    const dateIssue = periodError(start.value, finish.value, current, rental)
+    boundPeriod(start, finish, current, true)
+    const dateIssue = periodError(start.value, finish.value, current)
     for (let opt of car.options) {
       // Ne pas remplacer silencieusement le véhicule choisi dans le planning.
       // Les véhicules restent sélectionnables pour permettre d'ajuster les dates.
@@ -409,6 +408,21 @@ function processStep(k, id, start) {
     else if (!start && v.time < x.departure.time) return 'Retour antérieur au départ.'
     return commit(start ? 'start' : 'finish', k, id, v, step === 'arrival' ? 'invoices' : k)
   }, step)
+  const actual = inspectionForm.elements.time || inspectionForm.elements.actual
+  function syncActual() {
+    const current = now()
+    actual.max = current
+    if (step === 'departure') {
+      const today = current.slice(0,10) + 'T00:00'
+      actual.min = x.start > today ? x.start : today
+      if (x.finish <= current) actual.max = shiftAvailabilityMinute(x.finish, -1)
+    } else {
+      actual.min = step === 'arrival' ? x.departure.time : (x.actualStart || x.start)
+    }
+    if (inspectionForm.elements.visit) inspectionForm.elements.visit.min = day(1)
+  }
+  syncActual()
+  actual.onfocus = syncActual
   if (step === 'departure' || step === 'arrival') {
     const hint = inspectionForm.querySelector('#hint')
     inspectionForm.onchange = () => {

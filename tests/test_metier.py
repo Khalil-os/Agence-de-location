@@ -72,6 +72,24 @@ class Rules(unittest.TestCase):
             m.edit(cur,self.state,"contracts",dict(data,id=1,status="Planifié"),data)
         self.assertEqual(cur.calls,[])
 
+    def test_no_backdated_availability_or_maintenance(self):
+        start = self.now - timedelta(days=1)
+        finish = self.now + timedelta(days=1)
+        for rental in (False, True):
+            with self.assertRaisesRegex(m.Invalid, "antérieur à aujourd"):
+                m.availability(self.state, start, finish, rental, self.now)
+        data = dict(car=1, start=stamp(start), finish=stamp(finish), type="Vidange")
+        cur = Cursor()
+        for old in (None, dict(id=1, status="Planifiée")):
+            with self.assertRaisesRegex(m.Invalid, "antérieur à aujourd"):
+                m.edit(cur, self.state, "maintenance", old, data)
+        data["start"] = data["finish"]
+        with self.assertRaisesRegex(m.Invalid, "La fin doit suivre"):
+            m.edit(cur, self.state, "maintenance", None, data)
+        self.assertFalse(cur.calls)
+        data["start"] = stamp(self.now.replace(hour=0, minute=0))
+        self.assertEqual(m.edit(cur, self.state, "maintenance", None, data), 99)
+
     def test_booking_today_with_future_return_allowed(self):
         # Le critère demandé est la date calendaire, pas l'heure.
         start=self.now.replace(hour=0,minute=0)

@@ -27,7 +27,9 @@ const elements = {'#from':start,'#until':finish,'#results':results,'dialog':{}};
 let calls = [];
 let pending;
 const ctx = vm.createContext({
-  console, Date, Math, assert, URLSearchParams,
+  console, Date:class extends Date {
+    constructor(...args) { super(...(args.length ? args : ['2027-01-02T10:00'])) }
+  }, Math, assert, URLSearchParams,
   document:{querySelector:s=>elements[s],addEventListener:(k,h)=>{handlers[k]=h;}},
   api:url=>{calls.push(url); return new Promise(resolve=>{pending=resolve;});},
   inventory:allowed=>allowed ? 'PERIODE:'+[...allowed].join(',') : 'INVENTAIRE COMPLET'
@@ -53,6 +55,12 @@ const requireInvalid = () => {
   const morning='2027-01-04T09:00', evening='2027-01-04T18:00';
   await vm.runInContext('list()',ctx);
   assert.equal(results.innerHTML,'INVENTAIRE COMPLET');
+  assert.equal(start.min,'2027-01-02T00:00');
+  enter(start,'2027-01-01T23:59');
+  enter(finish,evening);
+  assert.match(results.innerHTML,/antérieur à aujourd/);
+  assert.equal(calls.length,0);
+  enter(finish,'');
   assert.match(vm.runInContext('toolbar()',ctx),/id="from" type="datetime-local" step="60"/);
   enter(start,morning);
   assert.equal(finish.min,'2027-01-04T09:01');
@@ -89,12 +97,12 @@ const requireInvalid = () => {
   await tick();
   assert.equal(results.innerHTML,'PERIODE:1,2');
   enter(start,'');
-  assert.equal(finish.min,'');
+  assert.equal(finish.min,'2027-01-02T00:01');
   assert.equal(start.max,'2027-01-04T17:59');
   assert.equal(calls.length,2);
   enter(finish,'');
   assert.equal(start.max,'');
-  assert.equal(finish.min,'');
+  assert.equal(finish.min,'2027-01-02T00:01');
   assert.equal(start.required,false);
   assert.equal(finish.required,false);
   assert.equal(results.innerHTML,'INVENTAIRE COMPLET');
