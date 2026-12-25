@@ -124,6 +124,16 @@ class Rules(unittest.TestCase):
         self.car["admin"]="Retiré"
         self.assertEqual(m.availability(self.state,self.now,self.now+timedelta(hours=2),now=self.now),[])
 
+    def test_availability_rejects_equal_and_inverted_intervals(self):
+        start = self.now.replace(hour=9, minute=0)
+        for finish in (start, start-timedelta(minutes=1)):
+            for state in (self.state, {**self.state, "cars": []}):
+                with self.subTest(finish=finish, cars=len(state["cars"])):
+                    with self.assertRaisesRegex(m.Invalid, "La fin doit suivre le début"):
+                        m.availability(state, start, finish, now=self.now)
+        self.assertEqual(m.availability(self.state, start, start+timedelta(minutes=1),
+                                        now=self.now), [1])
+
     def test_late_return_threatens_next(self):
         x=contract(self.now,"Clôturé",-50,-2)
         x["arrival"]={"time":stamp(self.now-timedelta(minutes=10))}

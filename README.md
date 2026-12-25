@@ -70,7 +70,7 @@ Les deux formulaires exigent les mêmes listes pour l’extérieur et l’intér
 
 ## Parcours métier
 
-- **Parc :** rechercher une période dans Véhicules. Le résultat provient désormais de l'API serveur; les locations ou maintenances qui se chevauchent, les échéances critiques et les véhicules non actifs sont exclus.
+- **Parc :** rechercher une période dans Véhicules. « Disponible du » doit être strictement antérieur à « au » (date et heure, avec au moins une minute d'écart). Les deux champs limitent réciproquement leur date, signalent une période invalide et bloquent la recherche tant qu'elle n'est pas corrigée. Une période valide le même jour reste possible. Le résultat provient désormais de l'API serveur; les locations ou maintenances qui se chevauchent, les échéances critiques et les véhicules non actifs sont exclus.
 - **Contrats :** sélectionner un client valide et un véhicule, planifier, valider le départ dans la plage prévue. Le tarif et le forfait restent figés après le départ.
 - **Retour :** enregistrer la date réelle et le compteur. En cas de retard, le fait réel n'est pas rejeté; les réservations affectées sont affichées comme conflits à régulariser.
 - **Maintenance :** choisir un type codifié, démarrer puis terminer avec coût, compteur, échéance suivante selon le type. Les alertes se ferment lorsqu'elles ne sont plus justifiées.

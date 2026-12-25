@@ -257,8 +257,8 @@ function toolbar() {
     esc(query) + '">' + (options ?
       '<select id="filter" aria-label="Statut"><option value="">Tous les statuts</option>' + options.map(
         o => '<option ' + (o === filter ? 'selected' : '') + '>' + o + '</option>').join('') + '</select>' :
-      '') + (page === 'cars' ? '<label>Disponible du<input id="from" type="datetime-local" value="' + from +
-      '"></label><label>au<input type="datetime-local" id="until" value="' + until + '"></label>' + btn(
+      '') + (page === 'cars' ? '<label>Disponible du<input id="from" type="datetime-local" step="60" value="' + esc(from) +
+      '"></label><label>au<input type="datetime-local" id="until" step="60" value="' + esc(until) + '"></label>' + btn(
         'go cars', 'Effacer') : '') + '</div>'
 }
 const payment = x => x.paid ? 'Payée' : 'Non payée'
@@ -308,10 +308,54 @@ function rows(k, q = '', status = '') {
   }).join('')
 }
 
+// Les dates datetime-local sont des heures civiles, sans fuseau horaire.
+// Le décalage d'une minute en UTC fictif évite les effets du changement d'heure.
+function shiftAvailabilityMinute(value, delta) {
+  if (!value) return ''
+  const time = Date.parse(value + 'Z')
+  if (!Number.isFinite(time)) return ''
+  const shifted = new Date(time + delta * 60000).toISOString().slice(0, 16)
+  return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(shifted) ? shifted : ''
+}
+
+function syncAvailabilityFields() {
+  const start = $('#from'), finish = $('#until')
+  from = start.value
+  until = finish.value
+  // Conserver les saisies pour que l'agent puisse corriger l'une des deux dates.
+  // Les bornes natives excluent aussi l'égalité (précision à la minute).
+  start.max = shiftAvailabilityMinute(until, -1)
+  finish.min = shiftAvailabilityMinute(from, 1)
+  start.required = Boolean(until)
+  finish.required = Boolean(from)
+  const reversed = Boolean(from && until && from >= until)
+  const orderError = 'La date et l’heure « Disponible du » doivent être strictement antérieures à « au ».'
+  start.setCustomValidity(reversed ? orderError : '')
+  finish.setCustomValidity(reversed ? orderError : '')
+  const invalidStart = !start.validity.valid, invalidFinish = !finish.validity.valid
+  let message = reversed ? orderError : ''
+  if (!message && (start.validity.badInput || finish.validity.badInput))
+    message = 'Renseignez des dates et heures complètes et valides.'
+  if (!message && Boolean(from) !== Boolean(until))
+    message = 'Renseignez les deux dates et heures de disponibilité.'
+  if (!message && (invalidStart || invalidFinish))
+    message = 'Vérifiez les dates et heures de disponibilité.'
+  for (const [input, invalid] of [[start, invalidStart], [finish, invalidFinish]]) {
+    if (invalid) {
+      input.setAttribute('aria-invalid', 'true')
+      input.setAttribute('aria-describedby', 'availability-error')
+    } else {
+      input.removeAttribute('aria-invalid')
+      input.removeAttribute('aria-describedby')
+    }
+  }
+  return message
+}
+
 let availabilityRequest = 0
 async function list() {
   const request = ++availabilityRequest
-  let invalid = page === 'cars' && (from || until) && (!from || !until || until <= from)
+  const invalid = page === 'cars' ? syncAvailabilityFields() : ''
   if (page === 'cars' && !invalid) {
     if (!(from && until)) {
       $('#results').innerHTML = inventory()
@@ -329,7 +373,7 @@ async function list() {
     return
   }
   $('#results').innerHTML = '<article class="card results">' + (invalid ?
-    '<p class="empty">Choisissez un début et une fin postérieure au début.</p>' : (page === 'alerts' ?
+    '<p id="availability-error" role="alert" class="empty">' + esc(invalid) + '</p>' : (page === 'alerts' ?
       planningRows() + alertRows() : rows(page, query, filter)) || empty) + '</article>'
 }
 

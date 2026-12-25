@@ -658,6 +658,10 @@ footer {
   min-width: 150px
 }
 
+.toolbar input[aria-invalid="true"] {
+  border-color: var(--accent)
+}
+
 .results,
 .pad {
   margin-top: 22px
