@@ -509,3 +509,50 @@ body:has(.cover.active) #next{box-shadow:0 0 0 0 #ffffff28}
  #slides .slide:last-child{break-after:auto}
  *{animation:none!important;transition:none!important;clip-path:none!important}
 }
+
+/* MCT et technologies — même vocabulaire visuel que les autres diapositives */
+.mct-flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin-top:24px}
+.mct-flow article{display:flex;flex-direction:column;align-items:stretch;min-width:0}
+.mct-event,.mct-result{min-height:70px;padding:10px 8px;display:flex;align-items:center;justify-content:center;text-align:center;border:1px solid #97adbc;border-radius:40px;background:#e8f1f8;color:#173450;font-size:22px;font-weight:600;line-height:1.2}
+.mct-sync{height:30px;text-align:center;color:var(--soft);font:700 17px/30px var(--mono)}
+.mct-op{height:145px;padding:12px 17px;border-radius:10px;background:#173450;color:white}
+.mct-op small{font-size:15px;color:#c0d3e4;letter-spacing:1px}
+.mct-op h3{font-size:30px;margin:2px 0 4px}
+.mct-op p{color:#e4edf7;font-size:20px;margin:4px 0 0;line-height:1.28}
+.mct-result{display:flex;flex-direction:column;background:#e8f5ee;border-color:#80ac9d;color:#145b48;border-radius:12px;margin-top:15px;min-height:80px;gap:5px}
+.mct-result small{font-size:13px;letter-spacing:1px}
+.mct-reject{color:#b22530;text-align:center;font-size:17px;font-weight:600;margin-top:8px;line-height:1.25}
+.tech-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:17px;margin-top:25px}
+.tech-grid article{padding:18px 22px;background:var(--fill);border:1px solid var(--edge);border-radius:12px;min-height:194px}
+.tech-grid small{color:var(--hot);font-size:15px;letter-spacing:1.2px}
+.tech-grid h3{font-size:27px;margin:7px 0;line-height:1.13;letter-spacing:-.5px;overflow-wrap:anywhere}
+.tech-grid p{font-size:21px;line-height:1.35;margin-top:10px}
+@media screen and (max-aspect-ratio:1/1){
+ .mct-flow,.tech-grid{grid-template-columns:1fr;gap:15px;margin-top:20px}
+ .mct-event,.mct-result{font-size:17px;min-height:54px}
+ .mct-op{height:auto;min-height:auto;padding:14px}
+ .mct-op h3,.tech-grid h3{font-size:23px}
+ .mct-op p,.tech-grid p{font-size:16px}
+ .tech-grid article{min-height:auto;padding:18px}
+ .mct-reject{font-size:14px}
+}
+/* Conserver la marge de lecture avant les commandes de navigation. */
+@media screen and (min-aspect-ratio:1/1){
+ .schedule .calendar{row-gap:10px;margin-bottom:14px}
+ .schedule .track{height:65px}
+ .policies .lines article,.architecture article{padding:10px 0}
+}
+
+.mct-classic-layout{display:grid;grid-template-columns:minmax(0,2.1fr) minmax(0,1fr);gap:20px;align-items:center;margin-top:10px}
+.mct-classic-excerpt{width:100%;height:400px;display:block}
+.mct-classic-key{display:grid;gap:20px;align-content:center}
+.mct-classic-key>div{border-top:1px solid var(--edge);padding-top:13px}
+.mct-classic-key h3{font-size:28px;margin:0 0 7px;color:#173450}
+.mct-classic-key p{font-size:23px;line-height:1.36;margin:0}
+@media screen and (max-aspect-ratio:1/1){
+ .mct-classic-layout{grid-template-columns:1fr;gap:15px}
+ .mct-classic-excerpt{height:auto;min-height:260px}
+ .mct-classic-key{gap:12px}
+ .mct-classic-key h3{font-size:22px}
+ .mct-classic-key p{font-size:17px}
+}
